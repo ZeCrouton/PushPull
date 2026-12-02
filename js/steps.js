@@ -2,6 +2,7 @@
 
 import { LEVELS, GOALS, EQUIPMENT, EQUIPMENT_GROUPS, EQUIPMENT_PRESETS, MULTI_BENCH, MUSCLES, ZONES, HEALTH_QUESTIONS, WEEKDAYS, BALANCE, MUSCLE } from './data.js';
 import { esc, icon, bodyMap } from './ui.js';
+import { frequencyAdvice, recommendedDays, recommendedMinutes } from './coach.js';
 
 const option = (key, o, current) => `
   <button class="option" data-act="pick" data-key="${key}" data-val="${o.id}" aria-pressed="${current === o.id}">
@@ -73,7 +74,16 @@ export const STEPS = [
     title: 'Quand peux-tu t’entraîner ?',
     lead: 'Choisis tes jours. Garde au moins un jour de repos dans la semaine.',
     valid: (d) => d.jours.length >= 1 && d.jours.length <= 6,
-    render: (d) => `
+    render: (d) => {
+      const f = frequencyAdvice(d);
+      const r = recommendedDays(d);
+      const [m1, m2] = recommendedMinutes(d);
+      return `
+      <div class="notice ${f.status === 'ok' ? 'ok' : f.status === 'none' ? '' : 'warn'}" style="gap:6px">
+        <span><b>Conseillé pour toi : ${f.label}</b>, de ${m1} à ${m2} min.</span>
+        ${f.text ? `<span>${esc(f.text)}</span>` : ''}
+        ${d.jours.length !== r.ideal ? `<button class="btn sm light" style="align-self:flex-start" data-act="apply-reco">Choisir ${r.ideal} jours bien répartis</button>` : ''}
+      </div>
       <div class="grid7" role="group" aria-label="Jours d'entraînement">
         ${WEEKDAYS.map((w, i) => `<button class="day" data-act="toggle-day" data-val="${i}" aria-pressed="${d.jours.includes(i)}">${w.slice(0, 2)}</button>`).join('')}
       </div>
@@ -83,7 +93,8 @@ export const STEPS = [
         <div class="range-value"><span data-duree-label>${d.duree}</span> min</div>
         <input id="f-duree" data-field="duree" type="range" min="30" max="120" step="5" value="${d.duree}">
         <div class="small muted" style="display:flex;justify-content:space-between"><span>30 min</span><span>2 h</span></div>
-      </div>`
+      </div>`;
+    }
   },
   {
     id: 'materiel',

@@ -6,6 +6,7 @@ import { hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad
 import { EXERCISE } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
+import { coachTips, tipOfDay, recommendedDays, frequencyAdvice } from './coach.js';
 import { esc, icon, plural, formatPresc, coach } from './ui.js';
 import { applyAccent, isHex, applyStyle, STYLES } from './theme.js';
 
@@ -107,6 +108,12 @@ const reasonsList = (reasons) => `
     ${reasons.map((r) => `<div class="reason"><span class="dot"></span><span style="font-size:14px"><b style="font-weight:600">${esc(r.title)}</b><br><span class="muted">${esc(r.detail)}</span></span></div>`).join('')}
   </div>`;
 
+const tipsList = (tips) => `
+  <div class="card flat" style="gap:0;padding:6px 14px">
+    ${tips.map((t) => `<div class="reason"><span class="dot"></span><span style="font-size:14px"><b style="font-weight:600">${esc(t.title)}</b><br><span class="muted">${esc(t.text)}</span></span></div>`).join('')}
+  </div>
+  <p class="small muted">Repères généraux d’entraînement, pas un avis médical ni diététique.</p>`;
+
 const warningsList = (warnings) => warnings.map((w) => `<div class="notice warn"><span>${esc(w.text)}</span></div>`).join('');
 
 const muscleNames = (ids) => ids.map((m) => MUSCLE[m]?.label).filter(Boolean).join(' · ');
@@ -186,7 +193,9 @@ function viewReady() {
     ${p.prudent ? '<div class="notice warn"><span><b>Mode prudent activé.</b> Demande l’avis d’un médecin avant de commencer.</span></div>' : ''}
     ${warningsList(p.warnings)}
     ${reasonsList(p.reasons)}
-    <p class="small muted" style="display:flex;gap:8px;align-items:center">${icon.edit(16)} Tout est modifiable à tout moment depuis ton profil.</p>
+    <p class="group-title">Les conseils du coach</p>
+    ${tipsList(coachTips(state.profile, p).slice(0, 4))}
+    <p class="small muted" style="display:flex;gap:8px;align-items:center">${icon.edit(16)} Tout est modifiable à tout moment depuis ton profil. Tous les conseils sont dans l’onglet Programme.</p>
     <div class="grow"></div>
     <div class="footer">
       <a class="btn" href="#/accueil">C’est parti</a>
@@ -272,6 +281,7 @@ function viewHome() {
       <div class="stat"><b>${streak}</b><span>sem. d’affilée</span></div>
       <div class="stat"><b>${state.log.length}</b><span>séances en tout</span></div>
     </div>
+    ${(() => { const t = tipOfDay(state.profile, p); return `<a class="card flat" href="#/programme" style="text-decoration:none;color:inherit;gap:6px"><span class="kicker" style="font-size:12px">Conseil du coach</span><b>${esc(t.title)}</b><span class="small muted">${esc(t.text)}</span></a>`; })()}
     ${later.length ? `<p class="group-title">À venir</p><div class="list">${later.map((x) => `
       <a class="row" href="#/seance/${x.id}">
         <span class="lbl"><b style="font-weight:600">${esc(x.name)}</b><br><span class="small muted">${WEEKDAYS[x.day]} · ${esc(muscleNames(x.focus.slice(0, 3)))}</span></span>
@@ -315,6 +325,8 @@ function viewProgram() {
     </div>
     <p class="group-title">Pourquoi ce programme</p>
     ${reasonsList(p.reasons)}
+    <p class="group-title">Les conseils du coach</p>
+    ${tipsList(coachTips(state.profile, p))}
   </main>
   ${tabbar('programme')}`;
 }
@@ -715,6 +727,7 @@ function viewProfile() {
     <p class="group-title">Entraînement</p>
     <div class="list">
       ${row('dispo', 'Jours et durée', `${[...p.jours].sort().map((d) => WEEKDAYS[d]).join(', ')} · ${p.duree} min`)}
+      ${(() => { const f = frequencyAdvice(p); return f.status === 'ok' ? '' : `<div class="row" style="cursor:default"><span class="lbl small" style="color:var(--warn-text)">${esc(f.text)}</span></div>`; })()}
       ${row('materiel', 'Matériel', gear)}
       <button class="row" data-act="prefs-open"><span class="lbl">Exercices remplacés</span><span class="val">${Object.keys(p.remplacements || {}).length || 'Aucun'}</span>${icon.next(16)}</button>
       <div class="row"><span class="lbl">Découpage</span><span class="val">${esc(state.program?.split || '—')}</span></div>
@@ -940,6 +953,11 @@ function refreshCta() {
 const actions = {
   start: () => { draft = null; go('#/questionnaire/1'); },
   pick: (el) => { draft[el.dataset.key] = el.dataset.val; render(); },
+  'apply-reco': () => {
+    const r = recommendedDays(draft);
+    draft.jours = [...DEFAULT_DAYS[Math.min(6, Math.max(2, r.ideal))]];
+    render();
+  },
   'toggle-day': (el) => {
     const d = Number(el.dataset.val);
     draft.jours = draft.jours.includes(d) ? draft.jours.filter((x) => x !== d) : [...draft.jours, d].sort((a, b) => a - b);
