@@ -16,6 +16,7 @@ export const DEFAULT_PROFILE = {
   halteresMax: '',
   kettlebellMax: '',
   presetMateriel: null,
+  bancMulti: false,
   musclesMode: 'all',
   muscles: {},
   zones: [],

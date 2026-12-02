@@ -932,13 +932,19 @@ const actions = {
     const p = EQUIPMENT_PRESETS.find((x) => x.id === el.dataset.val);
     draft.presetMateriel = p.id;
     draft.materiel = [...p.items];
+    draft.bancMulti = false;
     render();
   },
   'multi-bench': () => {
-    draft.materiel = [...new Set([...draft.materiel, ...MULTI_BENCH])];
+    if (draft.bancMulti) {
+      draft.bancMulti = false;
+      draft.materiel = draft.materiel.filter((id) => !MULTI_BENCH.includes(id));
+    } else {
+      draft.bancMulti = true;
+      draft.materiel = [...new Set([...draft.materiel, ...MULTI_BENCH])];
+    }
     draft.presetMateriel = null;
     render();
-    toast('Modules du banc ajoutés. Décoche ceux que ton banc n’a pas.');
   },
   'toggle-eq': (el) => {
     const id = el.dataset.val;
