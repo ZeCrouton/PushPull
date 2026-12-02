@@ -89,12 +89,23 @@ export const STEPS = [
     id: 'materiel',
     kicker: 'Ton matériel',
     title: 'Avec quoi tu t’entraînes ?',
-    lead: 'Choisis une base, puis ajuste le détail. Aucun exercice ne te demandera un matériel que tu n’as pas.',
+    lead: 'Choisis un point de départ, puis ajuste le détail. Aucun exercice ne te demandera un matériel que tu n’as pas.',
     valid: () => true,
-    render: (d) => `
+    render: (d) => {
+      // Le banc multifonction n'a de sens que pour un équipement à la maison.
+      const benchOk = ['home', 'halt'].includes(d.presetMateriel);
+      const hideModules = benchOk && d.bancMulti;
+      const toggle = (e) => `
+        <button class="toggle" data-act="toggle-eq" data-val="${e.id}" aria-pressed="${d.materiel.includes(e.id)}">
+          <span><b>${e.label}</b>${e.sub ? `<span>${e.sub}</span>` : ''}</span>
+          <span class="check">${d.materiel.includes(e.id) ? icon.check(14) : ''}</span>
+        </button>`;
+      return `
+      <p class="small muted" style="font-weight:600">Point de départ</p>
       <div class="chips">
         ${EQUIPMENT_PRESETS.map((p) => `<button class="chip" data-act="preset-eq" data-val="${p.id}" aria-pressed="${d.presetMateriel === p.id}">${p.label}</button>`).join('')}
       </div>
+      ${benchOk ? `
       <button class="toggle" data-act="multi-bench" aria-pressed="${!!d.bancMulti}" style="min-height:64px">
         <span style="display:flex;align-items:center;gap:12px">
           <svg width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--accent-text)"><path d="M6 30h22M12 30l4-10h12M28 20v10M30 6v26M24 8h12M8 26h4"/></svg>
@@ -104,32 +115,23 @@ export const STEPS = [
       </button>
       ${d.bancMulti ? `
       <div style="border-left:3px solid var(--accent);padding-left:12px;display:flex;flex-direction:column;gap:8px">
-        <p class="small muted">Modules de ton banc · décoche ceux qu\u2019il n\u2019a pas</p>
-        <div class="grid2">
-          ${MULTI_BENCH.map((id) => EQUIPMENT.find((e) => e.id === id)).map((e) => `
-            <button class="toggle" data-act="toggle-eq" data-val="${e.id}" aria-pressed="${d.materiel.includes(e.id)}">
-              <span><b>${e.label}</b>${e.sub ? `<span>${e.sub}</span>` : ''}</span>
-              <span class="check">${d.materiel.includes(e.id) ? icon.check(14) : ''}</span>
-            </button>`).join('')}
-        </div>
-      </div>` : ''}
-      <p class="small muted">Détail · touche pour activer ou retirer</p>
+        <p class="small muted">Modules de ton banc · décoche ceux qu’il n’a pas</p>
+        <div class="grid2">${MULTI_BENCH.map((id) => toggle(EQUIPMENT.find((e) => e.id === id))).join('')}</div>
+      </div>` : ''}` : ''}
+      <p class="small muted" style="font-weight:600">Détail · touche pour activer ou retirer</p>
       ${EQUIPMENT_GROUPS.map((g) => `
         <p class="group-title" style="margin:6px 0 -6px 4px">${g.label}</p>
         <div class="grid2">
-          ${EQUIPMENT.filter((e) => e.g === g.id && !(d.bancMulti && MULTI_BENCH.includes(e.id))).map((e) => `
-            <button class="toggle" data-act="toggle-eq" data-val="${e.id}" aria-pressed="${d.materiel.includes(e.id)}">
-              <span><b>${e.label}</b>${e.sub ? `<span>${e.sub}</span>` : ''}</span>
-              <span class="check">${d.materiel.includes(e.id) ? icon.check(14) : ''}</span>
-            </button>`).join('')}
+          ${EQUIPMENT.filter((e) => e.g === g.id && !(hideModules && MULTI_BENCH.includes(e.id))).map(toggle).join('')}
         </div>
         ${g.id === 'libres' && (d.materiel.includes('halteres') || d.materiel.includes('kettlebell')) ? `
         <div class="grid2">
           ${d.materiel.includes('halteres') ? num('halteresMax', 'Haltères : charge max', d.halteresMax, 'kg', 1, 100) : ''}
           ${d.materiel.includes('kettlebell') ? num('kettlebellMax', 'Kettlebell la plus lourde', d.kettlebellMax, 'kg', 2, 100) : ''}
         </div>
-        <p class="small muted" style="margin-top:-6px">Facultatif : l\u2019app ne proposera jamais plus lourd.</p>` : ''}`).join('')}
-      <p class="small muted">${d.materiel.length ? `${d.materiel.length} équipement${d.materiel.length > 1 ? 's' : ''} sélectionné${d.materiel.length > 1 ? 's' : ''}` : 'Aucun matériel : programme au poids du corps.'}</p>`
+        <p class="small muted" style="margin-top:-6px">Facultatif : l’app ne proposera jamais plus lourd.</p>` : ''}`).join('')}
+      <p class="small muted">${d.materiel.length ? `${d.materiel.length} équipement${d.materiel.length > 1 ? 's' : ''} sélectionné${d.materiel.length > 1 ? 's' : ''}` : 'Aucun matériel : programme au poids du corps.'}</p>`;
+    }
   },
   {
     id: 'muscles',

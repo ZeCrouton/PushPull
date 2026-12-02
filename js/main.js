@@ -938,18 +938,18 @@ const actions = {
   'multi-bench': () => {
     if (draft.bancMulti) {
       draft.bancMulti = false;
-      draft.materiel = draft.materiel.filter((id) => !MULTI_BENCH.includes(id));
+      // On retire les modules, sauf ceux qui font partie du point de départ (le banc de « Haltères et banc »).
+      const base = EQUIPMENT_PRESETS.find((x) => x.id === draft.presetMateriel)?.items || [];
+      draft.materiel = draft.materiel.filter((id) => !MULTI_BENCH.includes(id) || base.includes(id));
     } else {
       draft.bancMulti = true;
       draft.materiel = [...new Set([...draft.materiel, ...MULTI_BENCH])];
     }
-    draft.presetMateriel = null;
     render();
   },
   'toggle-eq': (el) => {
     const id = el.dataset.val;
     draft.materiel = draft.materiel.includes(id) ? draft.materiel.filter((x) => x !== id) : [...draft.materiel, id];
-    draft.presetMateriel = null;
     render();
   },
   'muscle-mode': (el) => {
