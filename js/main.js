@@ -2,7 +2,7 @@
 
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
 import { generate, weekInfo, forWeek, alternatives, swap, addPref, BLOCK_WEEKS } from './engine.js';
-import { hasLoad, usesKg, lastPerf, suggest, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
+import { hasLoad, usesKg, lastPerf, prescribe, perDumbbell, roundLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
 import { EXERCISE } from './exercises.js';
 import { MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
@@ -229,7 +229,7 @@ function viewHome() {
         <p class="small muted" style="margin-top:6px">${esc(muscleNames(focus.focus.filter((m) => m !== 'abdos' && m !== 'lombaires').slice(0, 4)))}</p>
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;font-size:14px">
-        ${s.exercises.slice(0, 3).map((e) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(EXERCISE[e.id].name)}</span><span class="muted" style="white-space:nowrap">${formatPresc(e)}</span></div>`).join('')}
+        ${s.exercises.slice(0, 3).map((e) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(EXERCISE[e.id].name)}</span><span class="muted" style="white-space:nowrap">${esc(planLine(e, prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload })).replace(' par haltère', ''))}</span></div>`).join('')}
         ${s.exercises.length > 3 ? `<span class="muted">+ ${plural(s.exercises.length - 3, 'exercice')}</span>` : ''}
       </div>
       ${isToday ? `<button class="btn" data-act="live-start" data-s="${focus.id}">${icon.play(18)} Démarrer la séance</button><a class="btn ghost" href="#/seance/${focus.id}" style="min-height:44px">Voir le détail</a>` : `<a class="btn" href="#/seance/${focus.id}">Voir la séance</a>`}
@@ -315,6 +315,7 @@ function viewSession(id) {
     </div>
     ${s.exercises.map((e, i) => {
       const ex = EXERCISE[e.id];
+      const plan = prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload });
       return `
       <article class="ex">
         <div class="ex-head">
@@ -328,9 +329,11 @@ function viewSession(id) {
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-          <span class="presc">${formatPresc(e)}</span>
+          <span class="presc">${esc(planLine(e, plan))}</span>
           <span class="small muted">repos ${e.rest >= 120 ? `${Math.floor(e.rest / 60)} min${e.rest % 60 ? ` ${e.rest % 60}` : ''}` : `${e.rest} s`}</span>
         </div>
+        ${plan.warmup.length ? `<span class="small"><b>Échauffement :</b> ${plan.warmup.map((w) => `${fmtKg(w.kg)} kg × ${w.reps}`).join(', ')}</span>` : ''}
+        <span class="small muted">${esc(plan.text)}</span>
         <ul class="cues">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
         <button class="btn sm soft" style="align-self:flex-start" data-act="swap-open" data-s="${id}" data-i="${i}">${icon.swap(16)} Remplacer</button>
       </article>`;
@@ -480,13 +483,20 @@ function buildLive(sessionId) {
 
 function liveItem(e, s) {
   const last = lastPerf(state.log, e.id);
-  const sug = suggest(e, last, { deload: s.deload, rir: s.rir });
+  const plan = prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload });
   return {
     ...e,
-    suggestion: sug,
+    plan,
     previous: last ? last.sets : [],
-    log: Array.from({ length: e.sets }, (_, j) => ({ kg: sug.kg !== '' ? String(sug.kg) : last?.sets[j]?.kg ? String(last.sets[j].kg) : '', reps: '', done: false }))
+    log: Array.from({ length: e.sets }, () => ({ kg: plan.kg !== '' ? String(plan.kg) : '', reps: String(plan.reps), done: false }))
   };
+}
+
+// Consigne lisible : « 3 × 8 rép. à 24 kg par haltère ».
+function planLine(item, plan) {
+  const ex = EXERCISE[item.id];
+  const what = `${item.sets} × ${plan.reps}${item.unit === 'sec' ? ' s' : ' rép.'}`;
+  return plan.kg !== '' ? `${what} à ${fmtKg(plan.kg)} kg${perDumbbell(ex) ? ' par haltère' : ''}` : what;
 }
 
 const restLeft = () => (state.live?.rest ? Math.max(0, Math.ceil((state.live.rest.endsAt - Date.now()) / 1000)) : 0);
@@ -494,6 +504,8 @@ const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0
 
 function viewLive() {
   const L = state.live;
+  // Séance commencée avec une ancienne version : on calcule la consigne manquante.
+  L.items.forEach((it) => { if (!it.plan) it.plan = prescribe(it, state.log, { profile: state.profile, rir: L.rir, deload: L.deload }); });
   const item = L.items[L.idx];
   const ex = EXERCISE[item.id];
   const loaded = hasLoad(ex);
@@ -514,15 +526,20 @@ function viewLive() {
     <div style="display:flex;flex-direction:column;gap:6px">
       <p class="kicker">${esc(L.name)} · exercice ${L.idx + 1} / ${L.items.length}</p>
       <h1 class="title" style="font-size:26px">${esc(ex.name)}</h1>
-      <p class="small muted">Objectif ${item.sets} × ${target} · garde ${L.rir} rép. en réserve · repos ${item.rest >= 120 ? mmss(item.rest) : item.rest + ' s'}</p>
     </div>
-    <div class="notice ${item.suggestion.up ? 'ok' : ''}" style="gap:4px">
+    <div class="card" style="gap:8px;border-color:var(--accent)">
+      <span class="kicker" style="font-size:12px">À faire</span>
+      <b style="font-family:var(--head);font-size:24px;line-height:1.15">${esc(planLine(item, item.plan))}</b>
+      <span class="small muted">Repos ${item.rest >= 120 ? mmss(item.rest) : item.rest + ' s'} entre les séries · garde ${L.rir} rép. en réserve (fourchette ${target})</span>
+      ${item.plan.warmup.length ? `<span class="small"><b>Échauffement avant :</b> ${item.plan.warmup.map((w) => `${fmtKg(w.kg)} kg × ${w.reps}`).join(', ')}</span>` : ''}
+    </div>
+    <div class="notice ${item.plan.up ? 'ok' : ''}" style="gap:4px">
       ${item.previous.length ? `<span class="small"><b>La dernière fois :</b> ${esc(formatSets(item.previous, loaded, item.unit))}</span>` : ''}
-      <span class="small">${esc(item.suggestion.text)}</span>
+      <span class="small">${esc(item.plan.text)}</span>
     </div>
     <div>
       <div style="display:grid;grid-template-columns:${cols};gap:6px;padding:0 4px 6px;font-size:12px;color:var(--muted);font-weight:500">
-        <span>Série</span><span>Précédent</span>${loaded ? '<span>kg</span>' : ''}<span>${unitLabel}</span><span></span>
+        <span>Série</span><span>Précédent</span>${loaded ? `<span>${perDumbbell(ex) ? 'kg/hal.' : 'kg'}</span>` : ''}<span>${unitLabel}</span><span></span>
       </div>
       <div style="display:flex;flex-direction:column;gap:6px">
         ${item.log.map((set, j) => {
@@ -943,21 +960,37 @@ const actions = {
     const j = Number(el.dataset.j);
     const set = item.log[j];
     if (set.done) { set.done = false; persist(); render(); return; }
-    if (!set.reps) set.reps = String(item.unit === 'sec' ? item.max : item.min);
+    if (!set.reps) set.reps = String(item.plan.reps);
     set.done = true;
     // La charge de la série suivante reprend celle-ci si elle est vide.
     const nextSet = item.log[j + 1];
     if (nextSet && !nextSet.kg && set.kg) nextSet.kg = set.kg;
+    // Trop facile ou trop dur : on ajuste les séries restantes.
+    let adjust = '';
+    const done = Number(set.reps), target = Number(item.plan.reps), kg = Number(set.kg);
+    const rest = item.log.filter((x, k) => k > j && !x.done);
+    if (rest.length && hasLoad(EXERCISE[item.id]) && kg > 0 && item.unit === 'reps') {
+      const ex = EXERCISE[item.id];
+      if (done >= target + 3) {
+        const next = roundLoad(ex, kg + item.plan.step);
+        rest.forEach((x) => { x.kg = String(next); });
+        adjust = `Trop facile : ${fmtKg(next)} kg pour la suite`;
+      } else if (done <= target - 3) {
+        const next = roundLoad(ex, kg - item.plan.step);
+        if (next < kg) { rest.forEach((x) => { x.kg = String(next); }); adjust = `Un peu lourd : ${fmtKg(next)} kg pour la suite`; }
+      }
+    }
     const finished = L.idx === L.items.length - 1 && item.log.every((x) => x.done);
     if (!finished) { L.rest = { endsAt: Date.now() + item.rest * 1000, total: item.rest }; unlockAudio(); }
     persist();
     render();
-    if (item.log.every((x) => x.done) && !finished) toast('Exercice terminé. Suivant quand tu es prêt.');
+    if (adjust) toast(adjust);
+    else if (item.log.every((x) => x.done) && !finished) toast('Exercice terminé. Suivant quand tu es prêt.');
   },
   'live-add-set': () => {
     const item = state.live.items[state.live.idx];
     const lastSet = item.log[item.log.length - 1];
-    item.log.push({ kg: lastSet?.kg || '', reps: '', done: false });
+    item.log.push({ kg: lastSet?.kg || '', reps: String(item.plan.reps), done: false });
     persist();
     render();
   },
@@ -1028,6 +1061,7 @@ function finishLive() {
       id: it.id,
       muscle: it.muscle,
       unit: it.unit,
+      target: it.plan.reps,
       sets: it.log.filter((x) => x.done).map((x) => ({ kg: Number(x.kg) || 0, reps: Number(x.reps) || 0 }))
     })).filter((e) => e.sets.length)
   };

@@ -46,23 +46,116 @@ export function lastPerf(log, exId) {
 
 const fmtKg = (v) => (Math.round(v * 10) / 10).toString().replace('.', ',');
 
-// Suggestion pour la séance du jour, à partir de la dernière fois (double progression).
-export function suggest(item, last, { deload = false, rir = 2 } = {}) {
+// ---------- Prescription : quoi faire, à quelle charge, combien de répétitions ----------
+
+// Charge maximale estimée sur 1 répétition, en multiple du poids de corps,
+// pour un homme de niveau intermédiaire (haltères : par haltère ; poulie / machines : valeur affichée).
+const RATIO = {
+  dc_barre: 1.0, di_barre: 0.85, dc_serre: 0.85, dm_barre: 0.65, squat_barre: 1.25, sdt: 1.5,
+  sdt_roumain_barre: 1.0, rowing_barre: 0.8, hip_thrust_barre: 1.3, curl_barre: 0.45, barre_front: 0.4,
+  dc_halteres: 0.38, di_halteres: 0.33, dm_halteres: 0.26, rowing_haltere: 0.42, curl_halteres: 0.18,
+  curl_marteau: 0.19, curl_incline: 0.14, elev_lat: 0.1, oiseau: 0.09, ecarte_halteres: 0.16,
+  ext_nuque: 0.28, kickback: 0.09, pullover: 0.28, squat_goblet: 0.42, fentes: 0.26, fentes_bulgares: 0.22,
+  sdt_roumain_halt: 0.36, hip_thrust_halt: 0.55, mollets_halt: 0.35, curl_poignets: 0.16, farmer: 0.4,
+  curl_kb: 0.18, rowing_kb: 0.38, swing_kb: 0.3,
+  presse: 2.0, presse_pecs: 0.8, tirage_vertical: 0.8, rowing_poulie: 0.8, rowing_machine: 0.8,
+  dm_machine: 0.55, pec_deck: 0.6, ecarte_poulie: 0.2, elev_lat_poulie: 0.07, face_pull: 0.32,
+  ext_poulie: 0.42, curl_poulie: 0.36, crunch_poulie: 0.5, kick_poulie: 0.15, leg_ext: 0.7, leg_curl: 0.55,
+  abduction_machine: 0.8, mollets_presse: 1.5, mollets_assis: 0.8, pallof: 0.12
+};
+const LOWER = ['quadris', 'fessiers', 'ischios', 'mollets', 'lombaires'];
+const LEVEL_F = { debutant: 0.6, intermediaire: 1, avance: 1.3 };
+
+export function estimate1RM(ex, profile) {
+  const r = RATIO[ex.id];
+  const bw = Number(profile.poids) || 0;
+  if (!r || !bw) return 0;
+  const lower = LOWER.includes(ex.m);
+  const sex = profile.sexe === 'f' ? (lower ? 0.72 : 0.58) : profile.sexe === 'h' ? 1 : (lower ? 0.86 : 0.79);
+  const age = Number(profile.age) || 30;
+  const ageF = age < 18 ? 0.8 : age >= 65 ? 0.75 : age >= 55 ? 0.85 : age >= 45 ? 0.93 : 1;
+  const prudent = (profile.sante || []).some(Boolean) ? 0.8 : 1;
+  return bw * r * (LEVEL_F[profile.niveau] || 0.6) * sex * ageF * prudent;
+}
+
+const gearOf = (ex) => ex.eq.flatMap((r) => r.split('|'));
+export const perDumbbell = (ex) => gearOf(ex).includes('halteres') && !['ext_nuque', 'squat_goblet', 'hip_thrust_halt'].includes(ex.id);
+
+// Arrondi à ce qui existe vraiment : disques de 1,25 kg, haltères de 2 en 2, plaques de machine de 5 kg…
+export function roundLoad(ex, kg) {
+  const g = gearOf(ex);
+  let step = 2.5, min = 2.5;
+  if (g.includes('barre')) { step = 2.5; min = ['curl_barre', 'barre_front'].includes(ex.id) ? 10 : 20; }
+  else if (g.includes('presse')) { step = 5; min = 20; }
+  else if (g.includes('machines')) { step = 5; min = 5; }
+  else if (g.includes('poulie')) { step = 2.5; min = 2.5; }
+  else if (g.includes('halteres')) { step = 2; min = 2; }
+  else if (g.includes('kettlebell')) { step = 4; min = 8; }
+  return Math.max(min, Math.round(kg / step) * step);
+}
+
+// Charge de travail pour un nombre de répétitions en gardant « rir » en réserve (Epley inversée).
+const workLoad = (oneRm, reps, rir) => oneRm / (1 + (reps + rir) / 30);
+
+export function prescribe(item, log, { profile, rir = 2, deload = false }) {
   const ex = EXERCISE[item.id];
   const loaded = hasLoad(ex);
-  const unit = item.unit === 'sec' ? 's' : 'rép.';
-  if (!last) {
-    return { kg: '', text: loaded ? `Première fois : choisis une charge qui te laisse ${rir} répétition${rir > 1 ? 's' : ''} en réserve.` : 'Première fois : note tes répétitions, on s’en servira pour progresser.' };
+  const last = lastPerf(log, item.id);
+  const lastHasKg = last && last.sets.some((x) => x.kg > 0);
+  const mid = Math.round(item.min + (item.max - item.min) / 3);
+  const unitWord = item.unit === 'sec' ? 's' : 'rép.';
+  const out = { kg: '', reps: mid, text: '', up: false, warmup: [], source: 'estimate', step: loaded ? increment(ex) : 0 };
+
+  if (loaded && lastHasKg) {
+    const top = Math.max(...last.sets.map((x) => x.kg || 0));
+    const atTop = last.sets.filter((x) => x.kg === top);
+    const minReps = Math.min(...atTop.map((x) => x.reps));
+    out.source = 'history';
+    if (deload) {
+      out.kg = roundLoad(ex, top * 0.9); out.reps = item.min;
+      out.text = 'Semaine légère : charge un peu réduite, garde de la marge.';
+    } else if (atTop.length >= item.sets && minReps >= item.max) {
+      out.kg = roundLoad(ex, top + increment(ex)); out.reps = item.min; out.up = true;
+      out.text = `Tu as fait ${item.max} ${unitWord} partout la dernière fois : on monte à ${fmtKg(out.kg)} kg et on repart à ${item.min} ${unitWord}`;
+    } else {
+      out.kg = top; out.reps = Math.min(item.max, Math.max(item.min, minReps + 1));
+      out.text = `Même charge que la dernière fois. Tu as fait ${minReps} ${unitWord} au plus dur : vise ${out.reps}.`;
+    }
+  } else if (loaded) {
+    const oneRm = estimate1RM(ex, profile);
+    out.reps = mid;
+    if (oneRm) {
+      // Première fois : une répétition de marge en plus, par sécurité.
+      out.kg = roundLoad(ex, workLoad(oneRm, out.reps, rir + 1) * (deload ? 0.9 : 1));
+      out.text = `Charge estimée d'après ton profil, à ajuster : si tu dépasses ${out.reps + 3} ${unitWord} sans forcer, la série suivante monte toute seule.`;
+    } else {
+      out.text = `Choisis une charge qui te permet ${out.reps} ${unitWord} en gardant ${rir} en réserve.`;
+    }
+  } else {
+    if (last) {
+      const minReps = Math.min(...last.sets.map((x) => x.reps));
+      out.source = 'history';
+      if (last.sets.length >= item.sets && minReps >= item.max && !deload) {
+        out.reps = item.max; out.up = true;
+        out.text = item.unit === 'sec' ? 'Objectif atteint : tiens 5 s de plus, ou passe à une variante plus dure (bouton Remplacer).' : 'Objectif atteint : passe à une variante plus dure (bouton Remplacer) ou ralentis la descente.';
+        if (item.unit === 'sec') out.reps = item.max + 5;
+      } else {
+        out.reps = deload ? item.min : Math.min(item.max, Math.max(item.min, minReps + (item.unit === 'sec' ? 5 : 1)));
+        out.text = deload ? 'Semaine légère : sans forcer.' : `La dernière fois : ${minReps} ${unitWord} au plus dur. Vise ${out.reps}.`;
+      }
+    } else {
+      out.text = gearOf(ex).includes('elastiques')
+        ? `Choisis un élastique qui te permet ${out.reps} ${unitWord} en gardant ${rir} en réserve.`
+        : `Vise ${out.reps} ${unitWord}. Si c'est trop facile, ralentis la descente.`;
+    }
   }
-  const top = loaded ? Math.max(...last.sets.map((s) => s.kg || 0)) : 0;
-  if (deload) return { kg: top || '', text: 'Semaine légère : même charge, sans aller à l’échec.' };
-  const allTop = last.sets.length >= item.sets && last.sets.every((s) => s.reps >= item.max);
-  if (loaded) {
-    if (allTop && top > 0) return { kg: top + increment(ex), text: `Objectif atteint la dernière fois : +${fmtKg(increment(ex))} kg.`, up: true };
-    return { kg: top || '', text: `Même charge, vise ${item.unit === 'sec' ? 'quelques secondes' : 'une répétition'} de plus par série.` };
+
+  // Séries d'échauffement pour le premier gros mouvement chargé.
+  if (loaded && ex.t === 'c' && out.kg) {
+    const plan = item.unit === 'reps' && item.min <= 6 ? [[0.5, 8], [0.7, 4], [0.85, 2]] : [[0.5, 10], [0.75, 5]];
+    out.warmup = plan.map(([f, r]) => ({ kg: roundLoad(ex, out.kg * f), reps: r })).filter((w, i, a) => w.kg < out.kg && (!i || w.kg > a[i - 1].kg));
   }
-  if (allTop) return { kg: '', text: item.unit === 'sec' ? 'Objectif atteint : tiens 5 s de plus, ou passe à une variante plus dure.' : 'Objectif atteint : passe à une variante plus dure ou ajoute de la tension.', up: true };
-  return { kg: '', text: `Vise une ${unit === 's' ? 'tenue un peu plus longue' : 'répétition de plus'} par série.` };
+  return out;
 }
 
 export function formatSets(sets, loaded, unit) {
