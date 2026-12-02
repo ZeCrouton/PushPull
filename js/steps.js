@@ -121,7 +121,8 @@ export const STEPS = [
         <button data-act="muscle-mode" data-val="pick" aria-pressed="${!all}">Je choisis</button>
       </div>
       ${bodyMap(levels)}
-      <p class="small muted">${all ? 'Programme équilibré. Touche un muscle pour le rendre prioritaire (étoile).' : '1 tap : travaillé · 2 taps : prioritaire · 3 taps : retiré'}</p>
+      ${!all && MUSCLES.some((m) => levels[m.id] > 0) ? '<button class="btn sm soft" style="align-self:flex-start" data-act="muscle-clear">Tout désélectionner</button>' : ''}
+      <p class="small muted">${all ? 'Programme équilibré. Touche un muscle pour le rendre prioritaire (étoile).' : (MUSCLES.some((m) => levels[m.id] > 0) ? '1 tap : travaillé · 2 taps : prioritaire · 3 taps : retiré' : 'Touche les muscles à travailler. Les autres ne seront pas entraînés.')}</p>
       <div class="grid3">
         ${MUSCLES.map((m) => {
           const v = levels[m.id];

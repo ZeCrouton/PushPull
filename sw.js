@@ -1,7 +1,7 @@
 // Fonctionnement hors ligne : l'app est mise en cache à la première visite.
 // Change VERSION à chaque mise en ligne pour que les téléphones récupèrent la nouvelle version.
 
-const VERSION = 'pushpull-v1.1.0';
+const VERSION = 'pushpull-v1.1.1';
 const SHELL = [
   './',
   './index.html',

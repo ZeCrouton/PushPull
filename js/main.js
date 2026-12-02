@@ -847,9 +847,15 @@ const actions = {
   'muscle-mode': (el) => {
     const mode = el.dataset.val;
     if (mode === draft.musclesMode) return;
-    // En passant à « Je choisis », on part de ce qui était actif.
-    if (mode === 'pick') draft.muscles = Object.fromEntries(MUSCLES.map((m) => [m.id, muscleLevel(draft, m.id)]));
-    else draft.muscles = Object.fromEntries(Object.entries(draft.muscles).filter(([, v]) => v === 2));
+    // « Je choisis » part d'une sélection vide : seuls les muscles touchés seront travaillés.
+    // Un aller-retour entre les deux modes retrouve la sélection précédente.
+    if (mode === 'pick') {
+      ui.allStash = { ...draft.muscles };
+      draft.muscles = { ...(ui.pickStash || {}) };
+    } else {
+      ui.pickStash = { ...draft.muscles };
+      draft.muscles = { ...(ui.allStash || {}) };
+    }
     draft.musclesMode = mode;
     render();
   },
@@ -860,6 +866,7 @@ const actions = {
     draft.muscles = { ...draft.muscles, [id]: next };
     render();
   },
+  'muscle-clear': () => { draft.muscles = {}; render(); },
   'balance-add': (el) => { draft.muscles = { ...draft.muscles, [el.dataset.val]: 1 }; render(); },
   'balance-dismiss': (el) => { ui.dismissed.add(el.dataset.val); render(); },
   'toggle-zone': (el) => {
