@@ -2,7 +2,7 @@
 
 import { EXERCISE } from './exercises.js';
 
-const LOADED = ['barre', 'barre_ez', 'trap_bar', 'halteres', 'kettlebell', 'disque', 'gilet_leste', 'poulie', 'machines', 'smith', 'presse'];
+const LOADED = ['barre', 'barre_ez', 'trap_bar', 'halteres', 'kettlebell', 'disque', 'gilet_leste', 'poulie', 'machines', 'smith', 'presse', 'leg_ext_curl', 'butterfly'];
 
 // L'exercice se fait-il avec une charge en kg ?
 export function hasLoad(ex) {
@@ -64,7 +64,7 @@ const RATIO = {
   ext_poulie: 0.42, curl_poulie: 0.36, crunch_poulie: 0.5, kick_poulie: 0.15, leg_ext: 0.7, leg_curl: 0.55,
   abduction_machine: 0.8, mollets_presse: 1.5, mollets_assis: 0.8, pallof: 0.12,
   dc_smith: 0.9, squat_smith: 1.1, sdt_trap: 1.5, landmine_press: 0.35, rowing_landmine: 0.6,
-  elev_front_disque: 0.13, russian_twist: 0.1, mollets_smith: 1.2
+  elev_front_disque: 0.13, russian_twist: 0.1, mollets_smith: 1.2, curl_pupitre: 0.36
 };
 const LOWER = ['quadris', 'fessiers', 'ischios', 'mollets', 'lombaires'];
 const LEVEL_F = { debutant: 0.6, intermediaire: 1, avance: 1.3 };
@@ -97,7 +97,7 @@ export function roundLoad(ex, kg) {
   else if (has('barre')) { step = 2.5; min = ['curl_barre', 'barre_front'].includes(ex.id) ? 10 : 20; }
   else if (has('barre_ez')) { step = 2.5; min = 10; }
   else if (has('presse')) { step = 5; min = 20; }
-  else if (has('machines')) { step = 5; min = 5; }
+  else if (has('machines') || has('leg_ext_curl') || has('butterfly')) { step = has('machines') ? 5 : 2.5; min = has('machines') ? 5 : 2.5; }
   else if (has('poulie')) { step = 2.5; min = 2.5; }
   else if (has('halteres')) { step = 2; min = 2; }
   else if (has('kettlebell')) { step = 4; min = 8; }

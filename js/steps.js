@@ -95,6 +95,10 @@ export const STEPS = [
       <div class="chips">
         ${EQUIPMENT_PRESETS.map((p) => `<button class="chip" data-act="preset-eq" data-val="${p.id}" aria-pressed="${d.presetMateriel === p.id}">${p.label}</button>`).join('')}
       </div>
+      <button class="card flat" data-act="multi-bench" style="text-align:left;flex-direction:row;align-items:center;gap:12px;cursor:pointer;color:var(--text);border:1.5px dashed var(--line-2)">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--accent-text)"><path d="M6 30h22M12 30l4-10h12M28 20v10M30 6v26M24 8h12M8 26h4"/></svg>
+        <span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:15px">J\u2019ai un banc multifonction</b><span class="small muted">Ajoute d\u2019un coup le banc et ses modules : supports de barre, poulie haute et basse, leg extension / curl, butterfly, pupitre. Décoche ensuite ce que le tien n\u2019a pas.</span></span>
+      </button>
       <p class="small muted">Détail · touche pour activer ou retirer</p>
       ${EQUIPMENT_GROUPS.map((g) => `
         <p class="group-title" style="margin:6px 0 -6px 4px">${g.label}</p>

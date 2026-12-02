@@ -4,7 +4,7 @@ import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './s
 import { generate, weekInfo, forWeek, alternatives, swap, addPref, BLOCK_WEEKS } from './engine.js';
 import { hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
 import { EXERCISE } from './exercises.js';
-import { CARDIO, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
+import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
 import { esc, icon, plural, formatPresc, coach } from './ui.js';
 import { applyAccent, isHex, applyStyle, STYLES } from './theme.js';
@@ -933,6 +933,12 @@ const actions = {
     draft.presetMateriel = p.id;
     draft.materiel = [...p.items];
     render();
+  },
+  'multi-bench': () => {
+    draft.materiel = [...new Set([...draft.materiel, ...MULTI_BENCH])];
+    draft.presetMateriel = null;
+    render();
+    toast('Modules du banc ajoutés. Décoche ceux que ton banc n’a pas.');
   },
   'toggle-eq': (el) => {
     const id = el.dataset.val;

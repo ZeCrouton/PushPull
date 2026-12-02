@@ -42,7 +42,8 @@ export const EQUIPMENT = [
   { id: 'medecine_ball', g: 'libres', label: 'Médecine-ball', sub: 'Ou slam ball' },
   { id: 'gilet_leste', g: 'libres', label: 'Gilet ou ceinture de lest', sub: 'Pour lester le poids du corps' },
   { id: 'banc', g: 'supports', label: 'Banc', sub: 'Plat ou réglable' },
-  { id: 'rack', g: 'supports', label: 'Rack / cage', sub: 'Squat, développé' },
+  { id: 'rack', g: 'supports', label: 'Rack / cage', sub: 'Avec sécurités' },
+  { id: 'supports_barre', g: 'supports', label: 'Supports de barre', sub: 'Chandelles, montants de banc' },
   { id: 'traction', g: 'supports', label: 'Barre de traction', sub: 'Fixe ou de porte' },
   { id: 'barres_paralleles', g: 'supports', label: 'Barres parallèles', sub: 'Station de dips' },
   { id: 'chaise_romaine', g: 'supports', label: 'Chaise romaine', sub: 'Relevés de genoux, dips' },
@@ -52,6 +53,9 @@ export const EQUIPMENT = [
   { id: 'poulie', g: 'machines', label: 'Poulie', sub: 'Haute et basse' },
   { id: 'machines', g: 'machines', label: 'Machines guidées', sub: 'Pec deck, leg curl…' },
   { id: 'smith', g: 'machines', label: 'Smith machine', sub: 'Barre guidée' },
+  { id: 'leg_ext_curl', g: 'machines', label: 'Leg extension / leg curl', sub: 'Module de banc ou machine' },
+  { id: 'butterfly', g: 'machines', label: 'Butterfly', sub: 'Bras pour écartés pecs' },
+  { id: 'pupitre', g: 'machines', label: 'Pupitre à biceps', sub: 'Curl au pupitre' },
   { id: 'presse', g: 'machines', label: 'Presse à cuisses', sub: 'Guidée' },
   { id: 'elastiques', g: 'accessoires', label: 'Élastiques', sub: 'Bandes à poignées ou longues' },
   { id: 'mini_bandes', g: 'accessoires', label: 'Mini-bandes', sub: 'Élastiques de hanches' },
@@ -66,6 +70,9 @@ export const EQUIPMENT = [
   { id: 'tapis_course', g: 'cardio', label: 'Tapis de course', sub: '' },
   { id: 'elliptique', g: 'cardio', label: 'Vélo elliptique', sub: '' }
 ];
+
+// Banc multifonction : banc + modules qu'on trouve sur la plupart des modèles.
+export const MULTI_BENCH = ['banc', 'supports_barre', 'poulie', 'leg_ext_curl', 'butterfly', 'pupitre'];
 
 export const CARDIO = ['rameur', 'velo', 'elliptique', 'tapis_course', 'corde_sauter'];
 

@@ -9,13 +9,13 @@ const X = (id, name, m, s, eq, t, d, no, cues, u = 'reps') => ({ id, name, m, s,
 
 export const EXERCISES = [
   // Pectoraux
-  X('dc_barre', 'Développé couché barre', 'pecs', ['triceps', 'epaules'], ['barre', 'banc', 'rack'], 'c', 2, ['epaules', 'poignets'],
+  X('dc_barre', 'Développé couché barre', 'pecs', ['triceps', 'epaules'], ['barre', 'banc', 'rack|supports_barre'], 'c', 2, ['epaules', 'poignets'],
     ['Omoplates serrées et basses', 'Barre vers le bas des pecs', 'Pieds ancrés au sol']),
   X('dc_halteres', 'Développé couché haltères', 'pecs', ['triceps', 'epaules'], ['halteres', 'banc'], 'c', 1, [],
     ['Coudes à 45° du buste', 'Descends jusqu’à l’étirement des pecs', 'Pousse en rapprochant les haltères']),
   X('di_halteres', 'Développé incliné haltères', 'pecs', ['epaules', 'triceps'], ['halteres', 'banc'], 'c', 1, [],
     ['Banc à 30°', 'Omoplates serrées', 'Contrôle la descente']),
-  X('di_barre', 'Développé incliné barre', 'pecs', ['epaules', 'triceps'], ['barre', 'banc', 'rack'], 'c', 2, ['epaules', 'poignets'],
+  X('di_barre', 'Développé incliné barre', 'pecs', ['epaules', 'triceps'], ['barre', 'banc', 'rack|supports_barre'], 'c', 2, ['epaules', 'poignets'],
     ['Banc à 30°', 'Barre vers le haut des pecs', 'Fesses collées au banc']),
   X('presse_pecs', 'Développé assis à la machine', 'pecs', ['triceps', 'epaules'], ['machines'], 'c', 1, [],
     ['Poignées à hauteur de poitrine', 'Dos collé au dossier', 'Ne verrouille pas les coudes']),
@@ -27,7 +27,7 @@ export const EXERCISES = [
     ['Coudes légèrement fléchis', 'Ouvre jusqu’à l’étirement, pas plus', 'Referme en arc de cercle']),
   X('ecarte_poulie', 'Écarté à la poulie', 'pecs', [], ['poulie'], 'i', 1, [],
     ['Un pied en avant, buste légèrement penché', 'Bras en arc de cercle', 'Serre les pecs en fin de mouvement']),
-  X('pec_deck', 'Pec deck', 'pecs', [], ['machines'], 'i', 1, [],
+  X('pec_deck', 'Pec deck', 'pecs', [], ['machines|butterfly'], 'i', 1, [],
     ['Siège réglé : poignées à hauteur de poitrine', 'Dos collé au dossier', 'Contrôle le retour']),
   X('ecarte_elastique', 'Écarté debout à l’élastique', 'pecs', [], ['elastiques'], 'i', 1, [],
     ['Élastique fixé derrière toi', 'Bras légèrement fléchis', 'Ramène les mains devant la poitrine']),
@@ -72,7 +72,7 @@ export const EXERCISES = [
   // Épaules
   X('dm_halteres', 'Développé militaire haltères', 'epaules', ['triceps'], ['halteres'], 'c', 1, ['epaules'],
     ['Assis ou debout, tronc gainé', 'Haltères à hauteur d’oreilles', 'Pousse sans cambrer']),
-  X('dm_barre', 'Développé militaire barre', 'epaules', ['triceps', 'abdos'], ['barre', 'rack'], 'c', 2, ['epaules', 'dos'],
+  X('dm_barre', 'Développé militaire barre', 'epaules', ['triceps', 'abdos'], ['barre', 'rack|supports_barre'], 'c', 2, ['epaules', 'dos'],
     ['Debout, fessiers serrés', 'Barre devant le visage', 'Tête qui passe sous la barre en haut']),
   X('dm_machine', 'Développé épaules à la machine', 'epaules', ['triceps'], ['machines'], 'c', 1, [],
     ['Poignées à hauteur d’épaules', 'Dos collé', 'Ne verrouille pas les coudes']),
@@ -122,7 +122,7 @@ export const EXERCISES = [
     ['Mains au bord du banc', 'Descends coudes vers l’arrière', 'Épaules basses']),
   X('pompes_serrees', 'Pompes prise serrée', 'triceps', ['pecs'], [], 'c', 2, ['poignets', 'coudes'],
     ['Mains sous les épaules', 'Coudes le long du corps', 'Corps gainé']),
-  X('dc_serre', 'Développé couché prise serrée', 'triceps', ['pecs'], ['barre', 'banc', 'rack'], 'c', 2, ['poignets', 'coudes'],
+  X('dc_serre', 'Développé couché prise serrée', 'triceps', ['pecs'], ['barre', 'banc', 'rack|supports_barre'], 'c', 2, ['poignets', 'coudes'],
     ['Mains à largeur d’épaules', 'Coudes près du corps', 'Barre vers le bas des pecs']),
   X('ext_elastique', 'Extension triceps à l’élastique', 'triceps', [], ['elastiques'], 'i', 1, [],
     ['Élastique fixé en hauteur', 'Coudes collés au corps', 'Tends complètement']),
@@ -160,7 +160,7 @@ export const EXERCISES = [
     ['Hanches au bord de l’appui', 'Remonte jusqu’à l’alignement', 'Pas d’hyperextension']),
 
   // Quadriceps
-  X('squat_barre', 'Squat barre', 'quadris', ['fessiers', 'lombaires'], ['barre', 'rack'], 'c', 2, ['genoux', 'dos', 'hanches'],
+  X('squat_barre', 'Squat barre', 'quadris', ['fessiers', 'lombaires'], ['barre', 'rack|supports_barre'], 'c', 2, ['genoux', 'dos', 'hanches'],
     ['Barre sur le haut du dos', 'Genoux dans l’axe des pieds', 'Descends au moins cuisses parallèles']),
   X('squat_goblet', 'Squat goblet', 'quadris', ['fessiers'], ['halteres|kettlebell'], 'c', 1, [],
     ['Charge contre la poitrine', 'Buste droit, coudes entre les genoux', 'Descends sans douleur']),
@@ -170,7 +170,7 @@ export const EXERCISES = [
     ['Grand pas en avant', 'Genou arrière vers le sol', 'Pousse sur le talon avant']),
   X('fentes_bulgares', 'Fentes bulgares', 'quadris', ['fessiers'], ['halteres', 'banc'], 'c', 2, ['genoux', 'hanches'],
     ['Pied arrière sur le banc', 'Buste légèrement penché', 'Descends à la verticale']),
-  X('leg_ext', 'Leg extension', 'quadris', [], ['machines'], 'i', 1, ['genoux'],
+  X('leg_ext', 'Leg extension', 'quadris', [], ['machines|leg_ext_curl'], 'i', 1, ['genoux'],
     ['Genou aligné avec l’axe de la machine', 'Tends complètement', 'Redescends lentement']),
   X('squat_pdc', 'Squat au poids du corps', 'quadris', ['fessiers'], [], 'c', 1, [],
     ['Pieds à largeur d’épaules', 'Fesses en arrière', 'Talons au sol']),
@@ -204,7 +204,7 @@ export const EXERCISES = [
     ['Genoux légèrement fléchis', 'Fesses en arrière, dos plat', 'Descends jusqu’à l’étirement']),
   X('sdt', 'Soulevé de terre', 'ischios', ['fessiers', 'dos', 'lombaires'], ['barre'], 'c', 3, ['dos', 'hanches'],
     ['Barre au-dessus du milieu du pied', 'Dos plat, poitrine sortie', 'Pousse le sol avec les jambes']),
-  X('leg_curl', 'Leg curl à la machine', 'ischios', [], ['machines'], 'i', 1, [],
+  X('leg_curl', 'Leg curl à la machine', 'ischios', [], ['machines|leg_ext_curl'], 'i', 1, [],
     ['Genou aligné avec l’axe', 'Ramène les talons vers les fesses', 'Retour lent']),
   X('leg_curl_elastique', 'Leg curl à l’élastique', 'ischios', [], ['elastiques'], 'i', 1, [],
     ['Allongé sur le ventre', 'Élastique fixé devant', 'Talons vers les fesses']),
@@ -278,7 +278,9 @@ export const EXERCISES = [
   X('leg_curl_trx', 'Leg curl aux sangles', 'ischios', ['fessiers'], ['trx'], 'i', 2, [],
     ['Talons dans les sangles', 'Bassin haut', 'Ramène les talons vers les fesses']),
   X('mollets_smith', 'Mollets à la Smith', 'mollets', [], ['smith'], 'i', 1, ['chevilles'],
-    ['Avant des pieds sur un disque', 'Monte haut', 'Étirement complet en bas'])
+    ['Avant des pieds sur un disque', 'Monte haut', 'Étirement complet en bas']),
+  X('curl_pupitre', 'Curl au pupitre', 'biceps', [], ['pupitre', 'barre|barre_ez|halteres'], 'i', 1, ['coudes'],
+    ['Aisselles calées en haut du pupitre', 'Descends sans verrouiller les coudes', 'Monte sans décoller les bras'])
 ];
 
 // Variantes plus faciles d'un exercice : écartées pour les niveaux intermédiaire et avancé
@@ -308,7 +310,7 @@ const PATTERNS = {
 const FALLBACKS = ['rowing_table', 'ytw', 'dips_chaise', 'curl_serviette', 'squat_pdc', 'pont_ischios_sol', 'chaise'];
 
 // Exercices mis en avant quand l'utilisateur possède le matériel dédié.
-const BOOSTED = ['roulette', 'roulette_genoux', 'releve_genoux_chaise', 'crunch_swiss', 'russian_twist', 'slam_ball', 'pompes_poignees', 'pompes_lestees', 'rowing_trx', 'leg_curl_swiss', 'sdt_trap', 'landmine_press'];
+const BOOSTED = ['curl_pupitre', 'pec_deck', 'leg_ext', 'leg_curl', 'roulette', 'roulette_genoux', 'releve_genoux_chaise', 'crunch_swiss', 'russian_twist', 'slam_ball', 'pompes_poignees', 'pompes_lestees', 'rowing_trx', 'leg_curl_swiss', 'sdt_trap', 'landmine_press'];
 
 for (const e of EXERCISES) {
   e.boost = BOOSTED.includes(e.id) ? 1 : 0;
