@@ -1,0 +1,421 @@
+// Moteur de programme : règles déterministes, pas d'IA.
+// Même profil en entrée = même programme en sortie.
+
+import { MUSCLES, MUSCLE, GOAL, LEVEL, ZONES, BALANCE, EQUIPMENT } from './data.js';
+import { EXERCISES, EXERCISE } from './exercises.js';
+
+const ALL = MUSCLES.map((m) => m.id);
+const BIG = ['quadris', 'fessiers', 'ischios', 'pecs', 'dos', 'epaules'];
+const CORE = ['abdos', 'lombaires'];
+
+const TEMPLATES = {
+  F: { name: 'Full body', muscles: ALL },
+  H: { name: 'Haut du corps', muscles: ['pecs', 'dos', 'epaules', 'biceps', 'triceps', 'avantbras'] },
+  B: { name: 'Bas du corps', muscles: ['quadris', 'fessiers', 'ischios', 'mollets', 'abdos', 'lombaires'] },
+  PU: { name: 'Push', muscles: ['pecs', 'epaules', 'triceps', 'abdos'] },
+  PL: { name: 'Pull', muscles: ['dos', 'biceps', 'avantbras', 'lombaires'] },
+  L: { name: 'Legs', muscles: ['quadris', 'fessiers', 'ischios', 'mollets', 'abdos'] }
+};
+const SPLITS = {
+  1: { label: 'Full body', seq: ['F'] },
+  2: { label: 'Full body ×2', seq: ['F', 'F'] },
+  3: { label: 'Full body ×3', seq: ['F', 'F', 'F'] },
+  4: { label: 'Haut / Bas ×2', seq: ['H', 'B', 'H', 'B'] },
+  5: { label: 'Haut / Bas + Push / Pull / Legs', seq: ['H', 'B', 'PU', 'PL', 'L'] },
+  6: { label: 'Push / Pull / Legs ×2', seq: ['PU', 'PL', 'L', 'PU', 'PL', 'L'] }
+};
+
+const REPS = {
+  force: { c: [4, 6], i: [8, 12] },
+  muscle: { c: [6, 10], i: [10, 15] },
+  seche: { c: [8, 12], i: [12, 15] },
+  forme: { c: [10, 12], i: [12, 15] },
+  sante: { c: [10, 15], i: [12, 15] }
+};
+const REST = {
+  force: { c: 150, i: 90 },
+  muscle: { c: 90, i: 60 },
+  seche: { c: 60, i: 45 },
+  forme: { c: 75, i: 60 },
+  sante: { c: 60, i: 45 }
+};
+// Ordre des gros mouvements dans une séance.
+const SEQUENCE = ['quadris', 'pecs', 'dos', 'ischios', 'epaules', 'fessiers', 'triceps', 'biceps', 'mollets', 'avantbras', 'abdos', 'lombaires'];
+const GOAL_VOLUME = { force: 0.85, muscle: 1, seche: 0.9, forme: 0.75, sante: 0.65 };
+const LEVEL_BASE = { debutant: 10, intermediaire: 13, avance: 16 };
+const LEVEL_DIFF = { debutant: 1, intermediaire: 2, avance: 3 };
+const LEVEL_RIR = { debutant: 3, intermediaire: 2, avance: 1 };
+
+export const BLOCK_WEEKS = 6;
+const WORK_SEC = 35;
+const WARMUP_MIN = 8;
+
+// ---------- Contexte dérivé du profil ----------
+
+export function context(p) {
+  const prudent = (p.sante || []).some(Boolean);
+  const age = Number(p.age) || 30;
+  let maxDiff = LEVEL_DIFF[p.niveau] || 1;
+  if (prudent || age >= 65) maxDiff = 1;
+  else if (age < 18) maxDiff = Math.min(maxDiff, 2);
+  let rir = LEVEL_RIR[p.niveau] ?? 2;
+  if (prudent || age < 18 || age >= 65) rir = 3;
+  return {
+    p, age, prudent, maxDiff, rir,
+    gear: new Set(p.materiel || []),
+    zones: new Set(p.zones || []),
+    exclus: new Set(p.exclus || []),
+    goal: GOAL[p.objectif] ? p.objectif : 'muscle',
+    level: LEVEL[p.niveau] ? p.niveau : 'debutant'
+  };
+}
+
+export function hasGear(ex, gear) {
+  return ex.eq.every((req) => req.split('|').some((g) => gear.has(g)));
+}
+
+function blockedByZone(ex, zones) {
+  return ex.no.some((z) => zones.has(z));
+}
+
+// Exercices possibles pour un muscle, classés du plus pertinent au moins pertinent.
+export function candidates(muscle, ctx, { allowHarder = true } = {}) {
+  let base = EXERCISES.filter((e) => e.m === muscle && hasGear(e, ctx.gear) && !blockedByZone(e, ctx.zones) && !ctx.exclus.has(e.id));
+  if (ctx.level !== 'debutant' && !ctx.prudent) {
+    const ids = new Set(base.filter((e) => e.d <= ctx.maxDiff).map((e) => e.id));
+    base = base.filter((e) => !(e.r && ids.has(e.r)));
+  }
+  // Les variantes de dépannage (sans matériel) passent après celles qui utilisent le matériel.
+  const order = (list) => [...list].sort((a, b) => (a.fb - b.fb) || (ctx.level === 'debutant' || ctx.prudent ? a.d - b.d : 0));
+  const ok = order(base.filter((e) => e.d <= ctx.maxDiff));
+  if (ok.length || !allowHarder) return ok;
+  // Aucun exercice au bon niveau : on accepte le palier au-dessus (jamais au-delà pour un profil prudent).
+  if (ctx.prudent) return [];
+  return order(base.filter((e) => e.d <= ctx.maxDiff + 1));
+}
+
+// ---------- Volume hebdomadaire ----------
+
+function weeklySets(ctx) {
+  const p = ctx.p;
+  const base = LEVEL_BASE[ctx.level];
+  const pick = p.musclesMode === 'pick';
+  const lv = (id) => (pick ? (p.muscles?.[id] || 0) : Math.max(p.muscles?.[id] || 0, id === 'avantbras' ? 0 : 1));
+  let factor = GOAL_VOLUME[ctx.goal];
+  if (ctx.age >= 60) factor *= 0.85;
+  if (ctx.prudent) factor *= 0.8;
+  const out = {};
+  for (const id of ALL) {
+    const level = lv(id);
+    if (!level) { out[id] = 0; continue; }
+    let share;
+    if (BIG.includes(id)) share = 1;
+    else if (id === 'biceps' || id === 'triceps') share = pick ? 0.8 : 0.7;
+    else if (id === 'mollets' || id === 'abdos') share = pick ? 0.7 : 0.6;
+    else if (id === 'lombaires') share = pick ? 0.6 : 0.4;
+    else share = 0.5; // avant-bras
+    let sets = base * share * factor;
+    if (level === 2) sets *= 1.3;
+    out[id] = Math.max(3, Math.round(sets));
+  }
+  return out;
+}
+
+// ---------- Construction ----------
+
+export function generate(profile) {
+  const ctx = context(profile);
+  const p = profile;
+  const days = [...(p.jours || [])].sort((a, b) => a - b);
+  const n = Math.min(6, Math.max(1, days.length || 3));
+  const pick = p.musclesMode === 'pick';
+  const split = pick ? { label: n > 1 ? `Séances ciblées ×${n}` : 'Séance ciblée', seq: Array(n).fill('F') } : SPLITS[n];
+  const volume = weeklySets(ctx);
+  const warnings = [];
+
+  // Muscles impossibles à travailler avec ce matériel / ces zones.
+  for (const id of ALL) {
+    if (volume[id] && !candidates(id, ctx).length) {
+      if (pick || BIG.includes(id)) warnings.push({ kind: 'gear', text: `${MUSCLE[id].label} : aucun exercice possible avec ton matériel et tes zones sensibles.` });
+      volume[id] = 0;
+    }
+  }
+
+  // Séances et répartition des séries.
+  const counters = {};
+  const sessions = split.seq.map((key, i) => {
+    counters[key] = (counters[key] || 0) + 1;
+    return { key, idx: i, letter: String.fromCharCode(64 + counters[key]), plan: {} };
+  });
+  const sameKeyCount = (k) => split.seq.filter((x) => x === k).length;
+
+  for (const id of ALL) {
+    const total = volume[id];
+    if (!total) continue;
+    const hosts = sessions.filter((s) => TEMPLATES[s.key].muscles.includes(id));
+    if (!hosts.length) continue;
+    let f = Math.min(hosts.length, BIG.includes(id) ? 3 : 2);
+    while (f > 1 && total / f < 2) f--;
+    const chosen = bestHosts(hosts, f, days, (s) => Object.values(s.plan).reduce((a, b) => a + b, 0));
+    chosen.forEach((s, k) => {
+      s.plan[id] = Math.floor(total / f) + (k < total % f ? 1 : 0);
+    });
+  }
+
+  // Capacité de chaque séance selon la durée choisie : réduction proportionnelle.
+  const duree = Number(p.duree) || 60;
+  const planned = sessions.reduce((t, s) => t + Object.values(s.plan).reduce((a, b) => a + b, 0), 0);
+  let trimmed = 0;
+  for (const s of sessions) trimmed += fitPlan(s, duree, ctx);
+
+  const live = sessions.filter((s) => Object.keys(s.plan).length);
+  const dropped = sessions.length - live.length;
+
+  // Sélection des exercices.
+  const occurrence = {};
+  const built = live.map((s, i) => {
+    const used = new Set();
+    const items = [];
+    const muscles = Object.keys(s.plan).sort((a, b) => rank(a, p) - rank(b, p));
+    for (const m of muscles) {
+      const sets = s.plan[m];
+      occurrence[m] = (occurrence[m] ?? -1) + 1;
+      // Débutant : mêmes exercices d'une séance à l'autre pour apprendre et progresser.
+      const r = ctx.level === 'debutant' || ctx.prudent ? 0 : occurrence[m];
+      const list = candidates(m, ctx).filter((e) => !used.has(e.id));
+      if (!list.length) continue;
+      const k = Math.min(list.length, sets <= 4 ? 1 : sets <= 8 ? 2 : 3, Math.ceil(sets / 2));
+      const compounds = list.filter((e) => e.t === 'c');
+      const isos = list.filter((e) => e.t === 'i');
+      const picks = [];
+      // Un schéma de mouvement différent de ceux déjà choisis, si possible.
+      const fresh = (pool) => pool.filter((e) => !picks.includes(e) && !picks.some((x) => x.p === e.p));
+      const take = (pool) => {
+        const from = [fresh(pool), fresh(list), pool.filter((e) => !picks.includes(e))].find((x) => x.length);
+        if (!from) return false;
+        picks.push(from[r % from.length]);
+        return true;
+      };
+      // Gros muscles : on commence par un polyarticulaire, puis on varie.
+      const seq = BIG.includes(m) ? [compounds, compounds, isos] : [isos, isos, compounds];
+      for (let j = 0; j < k; j++) {
+        if (!(take(seq[j]) || take(isos) || take(compounds))) break;
+      }
+      let rest = sets;
+      picks.forEach((ex, j) => {
+        const s2 = j === picks.length - 1 ? rest : Math.ceil(rest / (picks.length - j));
+        rest -= s2;
+        used.add(ex.id);
+        items.push(prescription(ex, Math.min(5, s2), m, ctx));
+      });
+    }
+    items.sort((a, b) => order(a, p) - order(b, p));
+    const name = s.key === 'F' && pick ? `Séance ${String.fromCharCode(65 + i)}` : TEMPLATES[s.key].name + (sameKeyCount(s.key) > 1 ? ` ${s.letter}` : '');
+    return { id: `s${i}`, key: s.key, name, day: days[i] ?? i, focus: muscles, exercises: items };
+  });
+
+  // Ajustement fin de la durée.
+  for (const s of built) trimmed += fitDuration(s, duree, p);
+  built.forEach((s) => { s.minutes = estimate(s); });
+
+  const totalSets = {};
+  built.forEach((s) => s.exercises.forEach((e) => { totalSets[e.muscle] = (totalSets[e.muscle] || 0) + e.sets; }));
+
+  return {
+    version: 1,
+    createdAt: new Date().toISOString(),
+    split: split.label,
+    sessions: built,
+    weeklySets: totalSets,
+    rir: ctx.rir,
+    prudent: ctx.prudent,
+    reasons: reasons(ctx, split, built, planned ? trimmed / planned : 0, dropped, n),
+    warnings: warnings.concat(balanceWarnings(p))
+  };
+}
+
+function rank(m, p) {
+  const prio = (p.muscles?.[m] || 0) === 2 ? 0 : 1;
+  const size = BIG.includes(m) ? 0 : CORE.includes(m) ? 2 : 1;
+  return size * 100 + prio * 50 + SEQUENCE.indexOf(m);
+}
+
+function order(item, p) {
+  const ex = EXERCISE[item.id];
+  const prio = (p.muscles?.[item.muscle] || 0) === 2 ? 0 : 1;
+  const core = CORE.includes(item.muscle) ? 1 : 0;
+  const type = ex.t === 'c' ? 0 : 1;
+  return core * 1000 + type * 100 + prio * 50 + SEQUENCE.indexOf(item.muscle);
+}
+
+// Choisit les séances qui accueillent un muscle : charge équilibrée, jours non consécutifs.
+function bestHosts(hosts, f, days, load) {
+  let best = null;
+  let bestScore = Infinity;
+  const combo = (start, acc) => {
+    if (acc.length === f) {
+      const loads = hosts.map((h) => load(h) + (acc.includes(h) ? 4 : 0));
+      let score = loads.reduce((t, l) => t + l * l, 0);
+      const ds = acc.map((h) => days[h.idx] ?? h.idx * 2).sort((a, b) => a - b);
+      for (let i = 1; i < ds.length; i++) if (ds[i] - ds[i - 1] <= 1) score += 400;
+      if (ds.length > 1 && ds[0] + 7 - ds[ds.length - 1] <= 1) score += 400;
+      if (score < bestScore) { bestScore = score; best = [...acc]; }
+      return;
+    }
+    for (let i = start; i < hosts.length; i++) combo(i + 1, [...acc, hosts[i]]);
+  };
+  combo(0, []);
+  return best || hosts.slice(0, f);
+}
+
+// Nombre de séries qu'une séance peut contenir dans la durée choisie.
+function fitPlan(s, duree, ctx) {
+  const muscles = Object.keys(s.plan);
+  if (!muscles.length) return 0;
+  const rest = REST[ctx.goal];
+  const perSet = (WORK_SEC + (rest.c + rest.i) / 2) / 60;
+  const exCount = muscles.reduce((t, m) => t + (s.plan[m] <= 4 ? 1 : 2), 0);
+  const capacity = Math.max(muscles.length * 2, Math.floor((duree - WARMUP_MIN - exCount) / perSet));
+  const total = muscles.reduce((t, m) => t + s.plan[m], 0);
+  if (total <= capacity) return 0;
+  const prio = (m) => (ctx.p.muscles?.[m] || 0) === 2;
+  const weight = (m) => (prio(m) ? 1.25 : 1);
+  const weighted = muscles.reduce((t, m) => t + s.plan[m] * weight(m), 0);
+  const factor = capacity / weighted;
+  let removed = 0;
+  for (const m of muscles) {
+    const next = Math.max(2, Math.min(s.plan[m], Math.round(s.plan[m] * weight(m) * factor)));
+    removed += s.plan[m] - next;
+    s.plan[m] = next;
+  }
+  return removed;
+}
+
+export function prescription(ex, sets, muscle, ctx) {
+  const type = ex.t;
+  let [min, max] = REPS[ctx.goal][type];
+  if (type === 'c') {
+    if (ctx.prudent) [min, max] = [10, 15];
+    else if (ctx.age < 18) min = Math.max(min, 8), max = Math.max(max, min + 4);
+    else if (ctx.level === 'debutant' && ctx.goal === 'force') [min, max] = [6, 8];
+  }
+  if (ex.u === 'sec') {
+    const t = { debutant: [20, 40], intermediaire: [30, 50], avance: [40, 60] }[ctx.level];
+    [min, max] = ex.id === 'farmer' ? [30, 45] : t;
+  }
+  return { id: ex.id, muscle, sets: Math.max(1, sets), min, max, unit: ex.u, rest: REST[ctx.goal][type] };
+}
+
+export function estimate(s) {
+  const work = s.exercises.reduce((t, e) => t + e.sets * (WORK_SEC + e.rest), 0) / 60;
+  return Math.round(WARMUP_MIN + work + s.exercises.length);
+}
+
+// Réduit le volume d'une séance trop longue, en protégeant les muscles prioritaires.
+function fitDuration(s, duree, p) {
+  let removed = 0;
+  const prio = (e) => (p.muscles?.[e.muscle] || 0) === 2;
+  for (let guard = 0; guard < 200 && estimate(s) > duree; guard++) {
+    const pool = s.exercises.filter((e) => !prio(e));
+    const src = pool.length ? pool : s.exercises;
+    const shrinkable = src.filter((e) => e.sets > 2).sort((a, b) => b.sets - a.sets);
+    if (shrinkable.length) { shrinkable[0].sets--; removed++; continue; }
+    if (s.exercises.length <= 1) break;
+    // Toutes à 2 séries : on retire l'isolation la moins prioritaire.
+    const victims = [...src].sort((a, b) => (EXERCISE[b.id].t === 'i') - (EXERCISE[a.id].t === 'i') || order(b, p) - order(a, p));
+    const v = victims[0];
+    removed += v.sets;
+    s.exercises.splice(s.exercises.indexOf(v), 1);
+  }
+  return removed;
+}
+
+// ---------- Périodisation ----------
+
+export function weekInfo(startISO, now = new Date()) {
+  const start = new Date(startISO || now);
+  const monday = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  const weeks = Math.max(0, Math.round((monday(now) - monday(start)) / (7 * 864e5)));
+  const week = (weeks % BLOCK_WEEKS) + 1;
+  return { week, block: Math.floor(weeks / BLOCK_WEEKS) + 1, deload: week === BLOCK_WEEKS };
+}
+
+// Ajuste séries et RIR selon la semaine du bloc.
+export function forWeek(session, week, baseRir) {
+  const deload = week === BLOCK_WEEKS;
+  let rir = baseRir;
+  if (week === 1) rir = baseRir + 1;
+  else if (week >= 4 && week <= 5 && baseRir > 1) rir = baseRir - 1;
+  if (deload) rir = 4;
+  return {
+    ...session,
+    rir,
+    deload,
+    exercises: session.exercises.map((e) => ({ ...e, sets: deload ? Math.max(1, Math.ceil(e.sets / 2)) : e.sets }))
+  };
+}
+
+// ---------- Remplacement d'un exercice ----------
+
+export function alternatives(profile, item, session) {
+  const ctx = context(profile);
+  const used = new Set(session.exercises.map((e) => e.id));
+  return candidates(item.muscle, ctx).filter((e) => !used.has(e.id));
+}
+
+export function swap(profile, item, newId) {
+  const ctx = context(profile);
+  const ex = EXERCISE[newId];
+  const next = prescription(ex, item.sets, item.muscle, ctx);
+  return next;
+}
+
+// ---------- Explications ----------
+
+function reasons(ctx, split, sessions, trimmed, dropped, n) {
+  const p = ctx.p;
+  const out = [];
+  const freq = (() => {
+    const counts = {};
+    sessions.forEach((s) => s.focus.forEach((m) => { counts[m] = (counts[m] || 0) + 1; }));
+    const big = Object.entries(counts).filter(([m]) => BIG.includes(m)).map(([, c]) => c);
+    return big.length && Math.min(...big) >= 2 ? 'chaque grand muscle travaillé au moins 2 fois par semaine' : 'une séance par groupe musculaire';
+  })();
+  out.push({ title: `${n} jour${n > 1 ? 's' : ''} par semaine, niveau ${LEVEL[ctx.level].label.toLowerCase()}`, detail: `${split.label} : ${freq}` });
+  const g = REPS[ctx.goal];
+  out.push({ title: `Objectif : ${GOAL[ctx.goal].label.toLowerCase()}`, detail: `${g.c[0]} à ${g.c[1]} répétitions sur les gros mouvements, ${REST[ctx.goal].c} s de repos` });
+  out.push({ title: `Effort : garde ${ctx.rir} répétition${ctx.rir > 1 ? 's' : ''} en réserve`, detail: 'Assez dur pour progresser, assez prudent pour durer' });
+
+  const prios = ALL.filter((m) => (p.muscles?.[m] || 0) === 2).map((m) => MUSCLE[m].label.toLowerCase());
+  if (p.musclesMode === 'pick') {
+    const chosen = ALL.filter((m) => (p.muscles?.[m] || 0) > 0).map((m) => MUSCLE[m].label.toLowerCase());
+    out.push({ title: 'Muscles choisis par toi', detail: chosen.join(', ') || 'aucun' });
+  }
+  if (prios.length) out.push({ title: `Prioritaires : ${prios.join(', ')}`, detail: '+30 % de séries, placés en début de séance' });
+
+  if (ctx.zones.size) {
+    const zl = ZONES.filter((z) => ctx.zones.has(z.id)).map((z) => z.label.toLowerCase());
+    const out2 = EXERCISES.filter((e) => hasGear(e, ctx.gear) && e.no.some((z) => ctx.zones.has(z)));
+    out.push({ title: `Zones sensibles : ${zl.join(', ')}`, detail: out2.length ? `${out2.length} exercice${out2.length > 1 ? 's' : ''} écarté${out2.length > 1 ? 's' : ''} (ex. ${out2[0].name.toLowerCase()})` : 'Aucun exercice à risque dans ton matériel' });
+  }
+  const gearCount = ctx.gear.size;
+  const doable = EXERCISES.filter((e) => hasGear(e, ctx.gear)).length;
+  out.push({ title: gearCount ? `${gearCount} équipement${gearCount > 1 ? 's' : ''} disponible${gearCount > 1 ? 's' : ''}` : 'Poids du corps uniquement', detail: `${doable} exercices faisables avec ton matériel` });
+  if (ctx.age >= 60) out.push({ title: `${ctx.age} ans`, detail: 'Volume un peu réduit, échauffement plus long, exercices les plus sûrs' });
+  else if (ctx.age < 18) out.push({ title: `${ctx.age} ans`, detail: 'Technique d’abord : charges modérées, pas de test de charge maximale' });
+  if (ctx.prudent) out.push({ title: 'Mode prudent', detail: 'Exercices simples, effort modéré. Demande l’avis d’un médecin avant de commencer.' });
+  if (trimmed >= 0.1) {
+    const more = n < 6 ? 'allonge un peu tes séances ou ajoute un jour' : 'allonge un peu tes séances';
+    out.push({ title: `Séances de ${p.duree} min`, detail: `Volume adapté à ce temps (${Math.round(trimmed * 100)} % de moins que l\u2019idéal). Pour progresser plus vite, ${more}.` });
+  }
+  if (dropped) out.push({ title: `${n - dropped} séance${n - dropped > 1 ? 's' : ''} suffisent`, detail: 'Tes muscles choisis n’ont pas besoin de plus de jours' });
+  return out;
+}
+
+export function balanceWarnings(p) {
+  if (p.musclesMode !== 'pick') return [];
+  const lv = (id) => p.muscles?.[id] || 0;
+  return BALANCE.filter(([a, b]) => lv(a) > 0 && lv(b) === 0).map(([a, b, text]) => ({ kind: 'balance', a, b, text }));
+}
+
+export const EQUIP_LABEL = Object.fromEntries(EQUIPMENT.map((e) => [e.id, e.label]));

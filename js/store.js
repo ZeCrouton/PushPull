@@ -1,0 +1,70 @@
+// Stockage local : tout reste sur l'appareil, aucun compte, aucun serveur.
+
+const KEY = 'pushpull.v1';
+
+export const DEFAULT_PROFILE = {
+  prenom: '',
+  age: '',
+  sexe: '',
+  taille: '',
+  poids: '',
+  niveau: '',
+  objectif: '',
+  jours: [0, 2, 4],
+  duree: 60,
+  materiel: [],
+  presetMateriel: null,
+  musclesMode: 'all',
+  muscles: {},
+  zones: [],
+  sante: [null, null, null, null, null, null, null],
+  exclus: []
+};
+
+export function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return fresh();
+    const data = JSON.parse(raw);
+    return { ...fresh(), ...data, profile: { ...DEFAULT_PROFILE, ...(data.profile || {}) }, settings: { ...fresh().settings, ...(data.settings || {}) } };
+  } catch {
+    return fresh();
+  }
+}
+
+export function save(state) {
+  try {
+    const { profile, program, startDate, settings, log, onboarded } = state;
+    localStorage.setItem(KEY, JSON.stringify({ profile, program, startDate, settings, log, onboarded }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function reset() {
+  try { localStorage.removeItem(KEY); } catch { /* rien */ }
+  return fresh();
+}
+
+export function fresh() {
+  return {
+    profile: { ...DEFAULT_PROFILE },
+    program: null,
+    startDate: null,
+    settings: { accent: '#E3171B' },
+    log: [],
+    onboarded: false
+  };
+}
+
+export function exportData(state) {
+  const { profile, program, startDate, settings, log } = state;
+  return JSON.stringify({ app: 'PushPull', version: 1, exportedAt: new Date().toISOString(), profile, program, startDate, settings, log }, null, 2);
+}
+
+export function parseImport(text) {
+  const data = JSON.parse(text);
+  if (data.app !== 'PushPull' || !data.profile) throw new Error('Fichier non reconnu');
+  return data;
+}
