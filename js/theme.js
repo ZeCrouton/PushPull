@@ -23,15 +23,16 @@ export function isHex(v) {
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v || '');
 }
 
-export function applyAccent(hex) {
+export function applyAccent(hex, light = false) {
   const color = isHex(hex) ? hex : '#E3171B';
   const rgb = hexToRgb(color);
-  const surface = hexToRgb('#1A1C20');
+  const surface = hexToRgb(light ? '#FFFFFF' : '#1A1C20');
   // Texte posé sur la couleur : noir ou blanc selon le meilleur contraste.
   const ink = contrast(rgb, [255, 255, 255]) >= contrast(rgb, [17, 17, 17]) ? '#FFFFFF' : '#111111';
-  // Variante texte lisible sur fond sombre (au moins 4,5:1).
+  // Variante texte lisible sur le fond du style (au moins 4,5:1) : éclaircie sur fond sombre, assombrie sur fond clair.
   let text = rgb;
-  for (let t = 0; t <= 1 && contrast(text, surface) < 4.5; t += 0.05) text = mix(rgb, [255, 255, 255], t);
+  const toward = light ? [0, 0, 0] : [255, 255, 255];
+  for (let t = 0; t <= 1 && contrast(text, surface) < 4.5; t += 0.05) text = mix(rgb, toward, t);
   const root = document.documentElement.style;
   root.setProperty('--accent', color);
   root.setProperty('--accent-ink', ink);
@@ -39,11 +40,24 @@ export function applyAccent(hex) {
   root.setProperty('--accent-mid', `rgba(${rgb.join(',')}, 0.5)`);
   root.setProperty('--accent-text', rgbToHex(text));
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', '#0F1012');
+  if (meta) meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0F1012');
   return color;
 }
 
 // Couleurs des muscles sur la silhouette : 0 = non travaillé, 1 = travaillé, 2 = prioritaire.
 export function muscleFill(level) {
-  return ['#2E3138', 'var(--accent-mid)', 'var(--accent)'][level] || '#2E3138';
+  return ['var(--line)', 'var(--accent-mid)', 'var(--accent)'][level] || 'var(--line)';
+}
+
+// Styles d'interface disponibles. « original » est le style par défaut.
+export const STYLES = [
+  { id: 'original', label: 'Original', desc: 'Sobre et sombre, le design de base', accent: '#E3171B', light: false },
+  { id: 'bd', label: 'Bande dessinée', desc: 'Cases, bulles et onomatopées. Le coach te parle.', accent: '#E8262B', light: true },
+  { id: 'boxe', label: 'Ring de boxe', desc: 'Chaque séance est un combat, chaque exercice un round.', accent: '#D11F2B', light: false }
+];
+
+export function applyStyle(id) {
+  const style = STYLES.find((s) => s.id === id) || STYLES[0];
+  document.documentElement.dataset.style = style.id;
+  return style;
 }

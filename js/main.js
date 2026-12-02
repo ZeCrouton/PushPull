@@ -6,8 +6,8 @@ import { hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad
 import { EXERCISE } from './exercises.js';
 import { MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
-import { esc, icon, plural, formatPresc } from './ui.js';
-import { applyAccent, isHex } from './theme.js';
+import { esc, icon, plural, formatPresc, coach } from './ui.js';
+import { applyAccent, isHex, applyStyle, STYLES } from './theme.js';
 
 const app = document.getElementById('app');
 let state = load();
@@ -15,7 +15,39 @@ let draft = null;
 let draftFor = null;
 const ui = { sheet: null, toast: null, toastTimer: null, dismissed: new Set() };
 
-applyAccent(state.settings.accent);
+// ---------- Styles : apparence et vocabulaire ----------
+
+const LEX = {
+  original: {
+    tabs: ['Accueil', 'Programme', 'Progrès', 'Profil'],
+    today: 'Aujourd’hui', next: 'Prochaine séance', start: 'Démarrer la séance', unit: 'exercice',
+    todo: 'À faire', set: 'Série', rest: 'Repos', skip: 'Passer', nextEx: 'Suivant', finish: 'Terminer',
+    doneKicker: 'Séance terminée', doneTitle: (n) => `Bien joué${n ? ' ' + n : ''} !`,
+    hits: [], restEnd: 'Repos terminé, série suivante !', back: 'Retour à l’accueil'
+  },
+  bd: {
+    tabs: ['Épisode', 'Saison', 'Exploits', 'Héros'],
+    today: 'Épisode du jour', next: 'Prochain épisode', start: 'En action !', unit: 'scène',
+    todo: 'Le plan du coach', set: 'Case', rest: 'Pause… tic tac', skip: 'Zap !', nextEx: 'Scène suivante', finish: 'Fin de l’épisode',
+    doneKicker: 'Fin de l’épisode', doneTitle: () => 'KA-BOOM !',
+    hits: ['POW !', 'BAM !', 'WHAM !', 'BOUM !', 'ZING !', 'KRAK !'], restEnd: 'DRIIING ! On y retourne !', back: 'Retour à la couverture'
+  },
+  boxe: {
+    tabs: ['Ring', 'Calendrier', 'Palmarès', 'Boxeur'],
+    today: 'Ce soir sur le ring', next: 'Prochain combat', start: 'Ding ! Monter sur le ring', unit: 'round',
+    todo: 'Consigne du coin', set: 'N°', rest: 'Minute de repos', skip: 'Ding !', nextEx: 'Round suivant', finish: 'Fin du combat',
+    doneKicker: 'L’arbitre lève ton bras', doneTitle: () => 'Victoire !',
+    hits: ['Touché !', 'Direct !', 'Crochet !', 'Uppercut !', 'Jab !'], restEnd: 'Ding ! Reprise suivante !', back: 'Retour aux vestiaires'
+  }
+};
+const styleId = () => (LEX[state.settings.style] ? state.settings.style : 'original');
+const T = (key) => LEX[styleId()][key] ?? LEX.original[key];
+
+function applyLook() {
+  const st = applyStyle(styleId());
+  state.settings.accent = applyAccent(state.settings.accent, st.light);
+}
+applyLook();
 
 // ---------- Outils ----------
 
@@ -66,7 +98,7 @@ function sessionById(id) {
 
 const tabbar = (active) => `
   <div class="tabbar"><nav aria-label="Navigation principale">
-    ${[['accueil', 'Accueil', icon.home], ['programme', 'Programme', icon.calendar], ['progres', 'Progrès', icon.chart], ['profil', 'Profil', icon.user]]
+    ${[['accueil', T('tabs')[0], icon.home], ['programme', T('tabs')[1], icon.calendar], ['progres', T('tabs')[2], icon.chart], ['profil', T('tabs')[3], icon.user]]
       .map(([id, label, ic]) => `<a href="#/${id}" ${active === id ? 'aria-current="page"' : ''}>${ic(22)}${label}</a>`).join('')}
   </nav></div>`;
 
@@ -209,6 +241,7 @@ function viewHome() {
       </div>
       ${streak ? `<span class="badge accent" style="height:34px;padding:0 12px;gap:6px">${icon.flame(16)} ${plural(streak, 'semaine')}</span>` : ''}
     </div>
+    ${coach(doneToday ? 'Bien joué pour aujourd’hui ! Repose-toi, le prochain épisode arrive vite.' : isToday ? `Salut${state.profile.prenom ? ' ' + state.profile.prenom : ''} ! Aujourd’hui : ${focus.name}. ${s.exercises.length} scènes, environ ${focus.minutes} min. On y va ?` : `Pas d’épisode aujourd’hui : récupère bien. Prochain épisode ${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][focus.day]} : ${focus.name}.`)}
     ${state.live ? `<a class="notice ok" href="#/go" style="text-decoration:none;flex-direction:row;align-items:center;justify-content:space-between"><span><b>Séance en cours :</b> ${esc(state.live.name)}</span><span class="btn sm light">Reprendre</span></a>` : ''}
     ${wk.deload ? '<div class="notice"><span><b>Semaine de récupération.</b> Moitié moins de séries, effort léger : c’est là que tu récupères et progresses.</span></div>' : ''}
     <div class="grid7 week" aria-label="Ta semaine">
@@ -221,7 +254,7 @@ function viewHome() {
     ${doneToday ? `<div class="notice ok"><span><b>Bien joué, séance faite aujourd’hui.</b> Récupère bien.</span></div>` : ''}
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="kicker" style="font-size:12px">${isToday ? 'Aujourd’hui' : `Prochaine séance · ${WEEKDAYS[focus.day]}`}</span>
+        <span class="kicker" style="font-size:12px">${isToday ? T('today') : `${T('next')} · ${WEEKDAYS[focus.day]}`}</span>
         <span class="small muted">≈ ${focus.minutes} min</span>
       </div>
       <div>
@@ -232,7 +265,7 @@ function viewHome() {
         ${s.exercises.slice(0, 3).map((e) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(EXERCISE[e.id].name)}</span><span class="muted" style="white-space:nowrap">${esc(planLine(e, prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload })).replace(' par haltère', ''))}</span></div>`).join('')}
         ${s.exercises.length > 3 ? `<span class="muted">+ ${plural(s.exercises.length - 3, 'exercice')}</span>` : ''}
       </div>
-      ${isToday ? `<button class="btn" data-act="live-start" data-s="${focus.id}">${icon.play(18)} Démarrer la séance</button><a class="btn ghost" href="#/seance/${focus.id}" style="min-height:44px">Voir le détail</a>` : `<a class="btn" href="#/seance/${focus.id}">Voir la séance</a>`}
+      ${isToday ? `<button class="btn" data-act="live-start" data-s="${focus.id}">${icon.play(18)} ${T('start')}</button><a class="btn ghost" href="#/seance/${focus.id}" style="min-height:44px">Voir le détail</a>` : `<a class="btn" href="#/seance/${focus.id}">Voir la séance</a>`}
     </div>
     <div class="grid3">
       <div class="stat"><b>${done.length}/${p.sessions.length}</b><span>cette semaine</span></div>
@@ -340,7 +373,7 @@ function viewSession(id) {
     }).join('')}
     <div class="footer">
       ${doneToday ? '<div class="notice ok"><span><b>Séance validée aujourd’hui.</b> Bravo !</span></div>' : ''}
-      <button class="btn" data-act="live-start" data-s="${id}">${icon.play(18)} ${state.live?.sessionId === id ? 'Reprendre la séance' : 'Démarrer la séance guidée'}</button>
+      <button class="btn" data-act="live-start" data-s="${id}">${icon.play(18)} ${state.live?.sessionId === id ? 'Reprendre la séance' : styleId() === 'original' ? 'Démarrer la séance guidée' : T('start')}</button>
       ${doneToday ? '' : `<button class="btn ghost" data-act="done" data-s="${id}">Marquer comme faite, sans détail</button>`}
     </div>
   </main>`;
@@ -363,11 +396,11 @@ function lineChart(points, { unit, loaded }) {
   const suffix = loaded ? ' kg' : unit === 'sec' ? ' s' : ' rép.';
   return `
   <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Évolution sur ${points.length} séances, de ${fmt(vals[0])} à ${fmt(vals[vals.length - 1])}${suffix}">
-    ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="#2E3138" stroke-width="1"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" font-size="10" fill="#A1A1AA">${fmt(t)}</text>`).join('')}
-    <text x="${L}" y="${H - 6}" font-size="10" fill="#A1A1AA">${esc(date(points[0].date))}</text>
-    ${points.length > 1 ? `<text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="10" fill="#A1A1AA">${esc(date(points[points.length - 1].date))}</text>` : ''}
+    ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${fmt(t)}</text>`).join('')}
+    <text x="${L}" y="${H - 6}" font-size="10" fill="var(--muted)">${esc(date(points[0].date))}</text>
+    ${points.length > 1 ? `<text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="10" fill="var(--muted)">${esc(date(points[points.length - 1].date))}</text>` : ''}
     <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.value)}" r="4" fill="var(--accent)" stroke="#1A1C20" stroke-width="2"/>
+    ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.value)}" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
       <circle cx="${x(i)}" cy="${y(p.value)}" r="16" fill="transparent" style="cursor:pointer" data-act="readout" data-text="${esc(date(p.date))} : ${fmt(p.value)}${suffix}"><title>${esc(date(p.date))} : ${fmt(p.value)}${suffix}</title></circle>`).join('')}
   </svg>`;
 }
@@ -380,16 +413,16 @@ function barChart(weeks) {
   const label = (w, i) => (i === weeks.length - 1 ? 'Cette sem.' : w.from.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }));
   return `
   <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Séries réalisées par semaine sur ${weeks.length} semaines">
-    <line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#2E3138"/>
+    <line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--line)"/>
     ${weeks.map((w, i) => {
       const h = w.sets ? Math.max(4, (w.sets / max) * (H - T - B)) : 0;
       const cx = L + slot * i + slot / 2;
       const top = H - B - h;
       const last = i === weeks.length - 1;
       return `${h ? `<path d="M${cx - bw / 2},${H - B} V${top + 4} Q${cx - bw / 2},${top} ${cx - bw / 2 + 4},${top} H${cx + bw / 2 - 4} Q${cx + bw / 2},${top} ${cx + bw / 2},${top + 4} V${H - B} Z" fill="var(--accent)" opacity="${last ? 1 : 0.55}"/>` : ''}
-        ${last && w.sets ? `<text x="${cx}" y="${top - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="#F4F4F5">${w.sets}</text>` : ''}
+        ${last && w.sets ? `<text x="${cx}" y="${top - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">${w.sets}</text>` : ''}
         <rect x="${cx - slot / 2}" y="${T}" width="${slot}" height="${H - T - B}" fill="transparent" style="cursor:pointer" data-act="readout" data-text="Semaine du ${esc(w.from.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))} : ${w.sets} séries, ${w.sessions} séance${w.sessions > 1 ? 's' : ''}"><title>${w.sets} séries</title></rect>
-        ${(weeks.length - 1 - i) % 2 === 0 ? `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#A1A1AA">${esc(label(w, i))}</text>` : ''}`;
+        ${(weeks.length - 1 - i) % 2 === 0 ? `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(label(w, i))}</text>` : ''}`;
     }).join('')}
   </svg>`;
 }
@@ -526,11 +559,11 @@ function viewLive() {
       <span class="small" style="font-weight:600;font-variant-numeric:tabular-nums" data-elapsed>${mmss(Math.floor((Date.now() - L.startedAt) / 1000))}</span>
     </div>
     <div style="display:flex;flex-direction:column;gap:6px">
-      <p class="kicker">${esc(L.name)} · exercice ${L.idx + 1} / ${L.items.length}</p>
+      <p class="kicker">${esc(L.name)} · ${T('unit')} ${L.idx + 1} / ${L.items.length}</p>
       <h1 class="title" style="font-size:26px">${esc(ex.name)}</h1>
     </div>
     <div class="card" style="gap:8px;border-color:var(--accent)">
-      <span class="kicker" style="font-size:12px">À faire</span>
+      <span class="kicker" style="font-size:12px">${T('todo')}</span>
       <b style="font-family:var(--head);font-size:24px;line-height:1.15" data-plan-line>${esc(planLine(item, item.plan))}</b>
       ${loaded ? `
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -544,13 +577,14 @@ function viewLive() {
       <span class="small muted">Repos ${item.rest >= 120 ? mmss(item.rest) : item.rest + ' s'} entre les séries · garde ${L.rir} rép. en réserve (fourchette ${target})</span>
       ${item.plan.warmup.length ? `<span class="small"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
     </div>
-    <div class="notice ${item.plan.up ? 'ok' : ''}" style="gap:4px">
+    ${coach((item.previous.length ? `La dernière fois : ${formatSets(item.previous, loaded, item.unit)}. ` : '') + item.plan.text, item.plan.up ? 'wow' : 'smile')}
+    <div class="notice hide-bd ${item.plan.up ? 'ok' : ''}" style="gap:4px">
       ${item.previous.length ? `<span class="small"><b>La dernière fois :</b> ${esc(formatSets(item.previous, loaded, item.unit))}</span>` : ''}
       <span class="small">${esc(item.plan.text)}</span>
     </div>
     <div>
       <div style="display:grid;grid-template-columns:${cols};gap:6px;padding:0 4px 6px;font-size:12px;color:var(--muted);font-weight:500">
-        <span>Série</span><span>Précédent</span>${loaded ? `<span>${perDumbbell(ex) ? 'kg/hal.' : 'kg'}</span>` : ''}<span>${unitLabel}</span><span></span>
+        <span>${T('set')}</span><span>Précédent</span>${loaded ? `<span>${perDumbbell(ex) ? 'kg/hal.' : 'kg'}</span>` : ''}<span>${unitLabel}</span><span></span>
       </div>
       <div style="display:flex;flex-direction:column;gap:6px">
         ${item.log.map((set, j) => {
@@ -558,7 +592,7 @@ function viewLive() {
           const prev = item.previous[j];
           const field = `width:100%;height:44px;border-radius:10px;text-align:center;font-size:17px;font-weight:600;padding:0 4px;border:1px solid ${active ? 'var(--line-2)' : 'transparent'};background:${active ? 'var(--surface-2)' : 'transparent'}`;
           return `
-          <div style="display:grid;grid-template-columns:${cols};gap:6px;align-items:center;min-height:54px;padding:0 4px;border-radius:14px;${set.done ? 'background:var(--ok-bg)' : active ? 'background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--accent)' : 'background:#15161A'}">
+          <div style="display:grid;grid-template-columns:${cols};gap:6px;align-items:center;min-height:54px;padding:0 4px;border-radius:14px;${set.done ? 'background:var(--ok-bg)' : active ? 'background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--accent)' : 'background:var(--pending-bg)'}">
             <span style="font-family:var(--head);font-weight:700;font-size:16px;text-align:center">${j + 1}</span>
             <span class="small muted">${prev ? esc(loaded ? `${fmtKg(prev.kg)} × ${prev.reps}` : `${prev.reps}${item.unit === 'sec' ? ' s' : ''}`) : '—'}</span>
             ${loaded ? `<input aria-label="Charge en kg, série ${j + 1}" inputmode="decimal" data-live="kg" data-j="${j}" value="${esc(set.kg)}" placeholder="kg" style="${field}">` : ''}
@@ -582,17 +616,17 @@ function viewLive() {
       ${left ? `
       <div class="notice" style="flex-direction:row;align-items:center;gap:12px;border-color:var(--accent);background:var(--accent-soft);color:var(--text)" role="timer" aria-label="Temps de repos restant">
         <div style="flex:1;display:flex;flex-direction:column;gap:6px">
-          <span class="small" style="font-weight:600">Repos</span>
+          <span class="small" style="font-weight:600">${T('rest')}</span>
           <div style="height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden"><div data-rest-bar style="height:100%;border-radius:3px;background:var(--accent);width:${Math.round((left / L.rest.total) * 100)}%"></div></div>
         </div>
         <span data-rest-left style="font-family:var(--head);font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;min-width:70px;text-align:right">${mmss(left)}</span>
         <button class="btn sm soft" data-act="rest-add">+15 s</button>
-        <button class="btn sm" data-act="rest-skip">Passer</button>
+        <button class="btn sm" data-act="rest-skip">${T('skip')}</button>
       </div>` : ''}
       <div style="display:grid;grid-template-columns:48px 1fr 1fr;gap:8px">
         <button class="btn soft" data-act="live-prev" aria-label="Exercice précédent" ${L.idx ? '' : 'disabled'} style="padding:0">${icon.back(20)}</button>
         <button class="btn soft" data-act="swap-open" data-live="1" data-i="${L.idx}">${icon.swap(16)} Remplacer</button>
-        ${isLast ? `<button class="btn" data-act="live-finish">Terminer</button>` : `<button class="btn ${item.log.every((x) => x.done) ? '' : 'light'}" data-act="live-next">Suivant ${icon.next(18)}</button>`}
+        ${isLast ? `<button class="btn" data-act="live-finish">${T('finish')}</button>` : `<button class="btn ${item.log.every((x) => x.done) ? '' : 'light'}" data-act="live-next">${T('nextEx')} ${icon.next(18)}</button>`}
       </div>
     </div>
   </main>`;
@@ -607,8 +641,9 @@ function viewSummary() {
   return `
   <main class="screen">
     <div style="display:flex;flex-direction:column;gap:8px;padding-top:12px">
-      <p class="kicker">Séance terminée</p>
-      <h1 class="title" style="font-size:32px">Bien joué${state.profile.prenom ? ' ' + esc(state.profile.prenom) : ''} !</h1>
+      <p class="kicker">${T('doneKicker')}</p>
+      <h1 class="title" style="font-size:${styleId() === 'original' ? 32 : 52}px">${esc(T('doneTitle')(state.profile.prenom))}</h1>
+      ${styleId() === 'boxe' ? `<p style="font-family:var(--head);font-size:24px;text-transform:uppercase;letter-spacing:.06em">${ui.summary?.complete ? 'Par K.-O.' : 'Aux points'}</p>` : ''}
       <p class="lead">${esc(entry.name)} · ${esc(new Date(entry.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
     </div>
     <div class="grid3">
@@ -618,11 +653,12 @@ function viewSummary() {
     </div>
     ${prs.length ? `<p class="group-title">Nouveaux records</p>
     <div class="list">${prs.map((r) => `<div class="row"><span style="color:var(--accent-text)">${icon.star(16)}</span><span class="lbl">${esc(r.name)}</span><span class="val">${r.loaded ? `${fmtKg(Math.round(r.before))} → <b style="color:var(--text)">${fmtKg(Math.round(r.now))} kg</b> est.` : `${Math.round(r.before)} → <b style="color:var(--text)">${Math.round(r.now)}</b>`}</span></div>`).join('')}</div>` : ''}
+    ${coach(prs.length ? `Incroyable ! ${plural(prs.length, 'nouveau record', 'nouveaux records')} aujourd’hui. Repose-toi bien, la suite au prochain épisode.` : 'Belle séance ! Chaque épisode te rapproche de ton objectif. Repose-toi bien.', 'wow')}
     <p class="group-title">Détail</p>
     <div class="list">${entry.exercises.map((e) => `<div class="row"><span class="lbl">${esc(EXERCISE[e.id]?.name || e.id)}</span><span class="val">${esc(formatSets(e.sets, hasLoad(EXERCISE[e.id]), e.unit))}</span></div>`).join('')}</div>
     <div class="grow"></div>
     <div class="footer">
-      <a class="btn" href="#/accueil">Retour à l’accueil</a>
+      <a class="btn" href="#/accueil">${T('back')}</a>
       <a class="btn ghost" href="#/progres">Voir mes progrès</a>
     </div>
   </main>`;
@@ -685,6 +721,14 @@ function viewSettings() {
       <a class="icon-btn" href="#/profil" aria-label="Retour">${icon.back(20)}</a>
       <h1 style="font-size:24px">Réglages</h1>
     </div>
+    <p class="group-title">Style de l’app</p>
+    <div style="display:flex;flex-direction:column;gap:8px" role="group" aria-label="Style de l'app">
+      ${STYLES.map((st) => `
+        <button class="style-card" data-act="style" data-val="${st.id}" aria-pressed="${styleId() === st.id}">
+          ${stylePreview(st.id)}
+          <span style="display:flex;flex-direction:column;gap:2px;flex:1"><b style="font-size:16px">${esc(st.label)}${st.id === 'original' ? ' <span class="badge">par défaut</span>' : ''}</b><span class="small muted">${esc(st.desc)}</span></span>
+        </button>`).join('')}
+    </div>
     <p class="group-title">Couleur de l’app</p>
     <div class="card flat">
       <div class="grid4" style="grid-template-columns:repeat(7,minmax(0,1fr))" role="group" aria-label="Couleurs prédéfinies">
@@ -706,7 +750,7 @@ function viewSettings() {
     <div class="list">
       <button class="row" data-act="export"><span class="lbl">Exporter une sauvegarde</span>${icon.download(18)}</button>
       <button class="row" data-act="import"><span class="lbl">Importer une sauvegarde</span>${icon.upload(18)}</button>
-      <button class="row" data-act="reset-ask" style="color:#FFB4B6"><span class="lbl">Tout effacer</span>${icon.trash(18)}</button>
+      <button class="row" data-act="reset-ask" style="color:var(--danger-text)"><span class="lbl">Tout effacer</span>${icon.trash(18)}</button>
     </div>
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
@@ -716,6 +760,12 @@ function viewSettings() {
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
   </main>`;
+}
+
+function stylePreview(id) {
+  if (id === 'bd') return `<span class="preview" style="background:#FFF7D6;border:3px solid #111"><span style="font-family:'Bangers',sans-serif;font-size:20px;color:#E8262B;transform:rotate(-8deg);letter-spacing:.04em">POW !</span></span>`;
+  if (id === 'boxe') return `<span class="preview" style="background:#0B0B0B;flex-direction:column;gap:3px;padding:8px;box-sizing:border-box;align-items:stretch"><span style="height:3px;background:#F5F5F5"></span><span style="height:3px;background:#D11F2B"></span><span style="font-family:'Anton',sans-serif;font-size:15px;color:#F5F5F5;text-align:center;line-height:1.3">ROUND</span><span style="height:3px;background:#D11F2B"></span><span style="height:3px;background:#F5F5F5"></span></span>`;
+  return `<span class="preview" style="background:#0F1012;border:1px solid #2E3138"><img src="icons/icon-192.png" alt="" width="44" height="44" style="border-radius:10px"></span>`;
 }
 
 function viewMissing() {
@@ -995,8 +1045,11 @@ const actions = {
     if (!finished) { L.rest = { endsAt: Date.now() + item.rest * 1000, total: item.rest }; unlockAudio(); }
     persist();
     render();
-    if (adjust) toast(adjust);
-    else if (item.log.every((x) => x.done) && !finished) toast('Exercice terminé. Suivant quand tu es prêt.');
+    const hits = T('hits');
+    const hit = hits.length ? hits[Math.floor(Math.random() * hits.length)] + ' ' : '';
+    if (adjust) toast(hit + adjust);
+    else if (item.log.every((x) => x.done) && !finished) toast(hit + (styleId() === 'original' ? 'Exercice terminé. Suivant quand tu es prêt.' : `${T('unit')[0].toUpperCase() + T('unit').slice(1)} terminé${T('unit') === 'scène' ? 'e' : ''} !`));
+    else if (hit) toast(hit.trim());
   },
   'load-step': (el) => {
     const item = state.live.items[state.live.idx];
@@ -1056,6 +1109,16 @@ const actions = {
     toast('Séance validée. Bien joué !');
   },
   accent: (el) => setAccent(el.dataset.val),
+  style: (el) => {
+    const st = STYLES.find((x) => x.id === el.dataset.val);
+    if (!st || styleId() === st.id) return;
+    state.settings.style = st.id;
+    state.settings.accent = st.accent;
+    applyLook();
+    persist();
+    render();
+    toast(st.id === 'bd' ? 'POW ! Style bande dessinée activé' : st.id === 'boxe' ? 'Ding ! Style ring de boxe activé' : 'Style original activé');
+  },
   export: () => {
     const blob = new Blob([exportData(state)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -1068,7 +1131,7 @@ const actions = {
   },
   import: () => app.querySelector('[data-import-input]')?.click(),
   'reset-ask': () => { ui.sheet = { type: 'confirm', title: 'Tout effacer ?', text: 'Profil, programme et historique seront supprimés de cet appareil. Exporte une sauvegarde avant si tu veux les garder.', ok: 'Tout effacer', act: 'reset-confirm', danger: true }; drawOverlay(); },
-  'reset-confirm': () => { state = reset(); draft = null; ui.sheet = null; applyAccent(state.settings.accent); go('#/bienvenue'); },
+  'reset-confirm': () => { state = reset(); draft = null; ui.sheet = null; applyLook(); go('#/bienvenue'); },
   'new-block-ask': () => { ui.sheet = { type: 'confirm', title: 'Recommencer un bloc ?', text: 'Le programme repart en semaine 1. Ton historique est conservé.', ok: 'Recommencer', act: 'new-block-confirm' }; drawOverlay(); },
   'new-block-confirm': () => { state.startDate = todayISO(); persist(); ui.sheet = null; drawOverlay(); toast('Nouveau bloc : semaine 1'); }
 };
@@ -1090,9 +1153,10 @@ function finishLive() {
     })).filter((e) => e.sets.length)
   };
   const prs = recordsOf(entry, state.log);
+  const complete = L.items.every((it) => it.log.every((x) => x.done));
   state.log.push(entry);
   state.live = null;
-  ui.summary = { entry, prs };
+  ui.summary = { entry, prs, complete };
   persist();
   go('#/bilan');
 }
@@ -1146,7 +1210,7 @@ function tick() {
         const focused = document.activeElement?.dataset?.live;
         if (!focused) render(); else app.querySelector('[role="timer"]')?.remove();
       }
-      toast('Repos terminé, série suivante !');
+      toast(T('restEnd'));
     }
   }
 }
@@ -1165,7 +1229,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 function setAccent(color) {
   if (!isHex(color)) return;
-  state.settings.accent = applyAccent(color);
+  state.settings.accent = color;
+  applyLook();
   persist();
   render();
 }
@@ -1190,7 +1255,8 @@ document.addEventListener('input', (e) => {
     refreshCta();
   }
   if (el.matches('[data-accent-input]')) {
-    state.settings.accent = applyAccent(el.value);
+    state.settings.accent = el.value;
+    applyLook();
   }
   if (el.dataset.live && state.live) {
     const item = state.live.items[state.live.idx];
@@ -1231,7 +1297,7 @@ document.addEventListener('change', async (e) => {
       const data = parseImport(await el.files[0].text());
       state = { ...state, profile: { ...DEFAULT_PROFILE, ...data.profile }, program: data.program, startDate: data.startDate, settings: { ...state.settings, ...data.settings }, log: data.log || [], onboarded: true };
       if (!state.program) regenerate(); else persist();
-      applyAccent(state.settings.accent);
+      applyLook();
       go('#/accueil');
       toast('Sauvegarde importée');
     } catch {

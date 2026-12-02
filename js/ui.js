@@ -35,7 +35,7 @@ export const icon = {
 // Silhouettes face / dos ; chaque zone prend la couleur du niveau du muscle.
 export function bodyMap(levels) {
   const c = (id) => muscleFill(levels[id] || 0);
-  const base = '#2E3138';
+  const base = 'var(--line)';
   return `
   <div class="bodymap">
     <svg role="img" aria-label="Silhouette de face" viewBox="0 0 100 126">
@@ -67,4 +67,21 @@ export function plural(n, word, pluralWord) {
 export function formatPresc(e) {
   const range = e.min === e.max ? `${e.min}` : `${e.min}–${e.max}`;
   return `${e.sets} × ${range}${e.unit === 'sec' ? ' s' : ''}`;
+}
+
+// Coach du style Bande dessinée (personnage original), avec sa bulle.
+export function coach(text, mood = 'smile') {
+  const mouth = mood === 'wow' ? '<path d="M28 47 Q39 60 50 47 Z" fill="#111"/>' : '<path d="M30 49 Q39 56 48 49" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/>';
+  const eyes = mood === 'wow' ? '<path d="M27 38 Q31 34 35 38 M43 38 Q47 34 51 38" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/>' : '<circle cx="31" cy="38" r="3" fill="#111"/><circle cx="47" cy="38" r="3" fill="#111"/>';
+  return `
+  <div class="coach">
+    <svg width="64" height="72" viewBox="0 0 78 88" role="img" aria-label="Le coach">
+      <rect x="14" y="62" width="50" height="26" rx="10" fill="#E8262B" stroke="#111" stroke-width="3"/>
+      <circle cx="39" cy="38" r="24" fill="#FFD9B8" stroke="#111" stroke-width="3"/>
+      <path d="M14 30 Q39 4 64 30 Z" fill="#1E5BD8" stroke="#111" stroke-width="3"/>
+      <rect x="52" y="26" width="20" height="6" rx="3" fill="#1E5BD8" stroke="#111" stroke-width="3"/>
+      ${eyes}${mouth}
+    </svg>
+    <div class="bubble">${esc(text)}</div>
+  </div>`;
 }

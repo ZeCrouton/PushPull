@@ -53,7 +53,7 @@ export function fresh() {
     profile: { ...DEFAULT_PROFILE },
     program: null,
     startDate: null,
-    settings: { accent: '#E3171B', sound: true, vibrate: true },
+    settings: { accent: '#E3171B', style: 'original', sound: true, vibrate: true },
     live: null,
     log: [],
     onboarded: false
