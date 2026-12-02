@@ -2,7 +2,7 @@
 
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
 import { generate, weekInfo, forWeek, alternatives, swap, addPref, BLOCK_WEEKS } from './engine.js';
-import { hasLoad, usesKg, lastPerf, prescribe, perDumbbell, roundLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
+import { hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
 import { EXERCISE } from './exercises.js';
 import { MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
@@ -492,6 +492,8 @@ function liveItem(e, s) {
   };
 }
 
+const warmupText = (w) => w.map((x) => `${fmtKg(x.kg)} kg × ${x.reps}`).join(', ');
+
 // Consigne lisible : « 3 × 8 rép. à 24 kg par haltère ».
 function planLine(item, plan) {
   const ex = EXERCISE[item.id];
@@ -529,9 +531,18 @@ function viewLive() {
     </div>
     <div class="card" style="gap:8px;border-color:var(--accent)">
       <span class="kicker" style="font-size:12px">À faire</span>
-      <b style="font-family:var(--head);font-size:24px;line-height:1.15">${esc(planLine(item, item.plan))}</b>
+      <b style="font-family:var(--head);font-size:24px;line-height:1.15" data-plan-line>${esc(planLine(item, item.plan))}</b>
+      ${loaded ? `
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span class="small muted">Charge${perDumbbell(ex) ? ' par haltère' : ''} :</span>
+        <button class="icon-btn" data-act="load-step" data-dir="-1" aria-label="Diminuer la charge de ${fmtKg(item.plan.step)} kg" style="width:44px;height:40px;font-size:20px">−</button>
+        <b style="font-family:var(--head);font-size:20px;min-width:72px;text-align:center" data-plan-kg>${item.plan.kg !== '' ? fmtKg(item.plan.kg) + ' kg' : '—'}</b>
+        <button class="icon-btn" data-act="load-step" data-dir="1" aria-label="Augmenter la charge de ${fmtKg(item.plan.step)} kg" style="width:44px;height:40px;font-size:20px">+</button>
+        ${item.plan.edited ? '<span class="badge">modifiée par toi</span>' : ''}
+      </div>
+      <span class="small muted">Ajuste ici pour toutes les séries restantes, ou série par série dans le tableau.</span>` : ''}
       <span class="small muted">Repos ${item.rest >= 120 ? mmss(item.rest) : item.rest + ' s'} entre les séries · garde ${L.rir} rép. en réserve (fourchette ${target})</span>
-      ${item.plan.warmup.length ? `<span class="small"><b>Échauffement avant :</b> ${item.plan.warmup.map((w) => `${fmtKg(w.kg)} kg × ${w.reps}`).join(', ')}</span>` : ''}
+      ${item.plan.warmup.length ? `<span class="small"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
     </div>
     <div class="notice ${item.plan.up ? 'ok' : ''}" style="gap:4px">
       ${item.previous.length ? `<span class="small"><b>La dernière fois :</b> ${esc(formatSets(item.previous, loaded, item.unit))}</span>` : ''}
@@ -987,6 +998,19 @@ const actions = {
     if (adjust) toast(adjust);
     else if (item.log.every((x) => x.done) && !finished) toast('Exercice terminé. Suivant quand tu es prêt.');
   },
+  'load-step': (el) => {
+    const item = state.live.items[state.live.idx];
+    const ex = EXERCISE[item.id];
+    const pending = item.log.filter((x) => !x.done);
+    if (!pending.length) return;
+    const base = Number(pending[0].kg) || Number(item.plan.kg) || 0;
+    const next = Math.max(0, roundLoad(ex, base + Number(el.dataset.dir) * item.plan.step));
+    if (next === base) return;
+    pending.forEach((x) => { x.kg = String(next); });
+    item.plan = { ...item.plan, kg: next, edited: true, warmup: warmupFor(item, next) };
+    persist();
+    render();
+  },
   'live-add-set': () => {
     const item = state.live.items[state.live.idx];
     const lastSet = item.log[item.log.length - 1];
@@ -1169,8 +1193,30 @@ document.addEventListener('input', (e) => {
     state.settings.accent = applyAccent(el.value);
   }
   if (el.dataset.live && state.live) {
-    const set = state.live.items[state.live.idx].log[Number(el.dataset.j)];
+    const item = state.live.items[state.live.idx];
+    const j = Number(el.dataset.j);
+    const set = item.log[j];
+    const before = set[el.dataset.live];
     set[el.dataset.live] = el.value.replace(',', '.').replace(/[^0-9.]/g, '');
+    // Charge changée à la main : les séries suivantes encore à faire suivent.
+    if (el.dataset.live === 'kg') {
+      item.log.forEach((x, k) => {
+        if (k > j && !x.done && x.kg === before) {
+          x.kg = set.kg;
+          const input = app.querySelector(`[data-live="kg"][data-j="${k}"]`);
+          if (input) input.value = set.kg;
+        }
+      });
+      if (set.kg && item.log.findIndex((x) => !x.done) === j) {
+        item.plan = { ...item.plan, kg: Number(set.kg), edited: true, warmup: warmupFor(item, Number(set.kg)) };
+        const wu = app.querySelector('[data-warmup]');
+        if (wu) wu.textContent = warmupText(item.plan.warmup);
+        const line = app.querySelector('[data-plan-line]');
+        const kgEl = app.querySelector('[data-plan-kg]');
+        if (line) line.textContent = planLine(item, item.plan);
+        if (kgEl) kgEl.textContent = `${fmtKg(Number(set.kg))} kg`;
+      }
+    }
     clearTimeout(ui.saveTimer);
     ui.saveTimer = setTimeout(persist, 400);
   }

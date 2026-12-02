@@ -150,12 +150,16 @@ export function prescribe(item, log, { profile, rir = 2, deload = false }) {
     }
   }
 
-  // Séries d'échauffement pour le premier gros mouvement chargé.
-  if (loaded && ex.t === 'c' && out.kg) {
-    const plan = item.unit === 'reps' && item.min <= 6 ? [[0.5, 8], [0.7, 4], [0.85, 2]] : [[0.5, 10], [0.75, 5]];
-    out.warmup = plan.map(([f, r]) => ({ kg: roundLoad(ex, out.kg * f), reps: r })).filter((w, i, a) => w.kg < out.kg && (!i || w.kg > a[i - 1].kg));
-  }
+  out.warmup = warmupFor(item, out.kg);
   return out;
+}
+
+// Séries d'échauffement pour les gros mouvements chargés.
+export function warmupFor(item, kg) {
+  const ex = EXERCISE[item.id];
+  if (!hasLoad(ex) || ex.t !== 'c' || !kg) return [];
+  const plan = item.unit === 'reps' && item.min <= 6 ? [[0.5, 8], [0.7, 4], [0.85, 2]] : [[0.5, 10], [0.75, 5]];
+  return plan.map(([f, r]) => ({ kg: roundLoad(ex, kg * f), reps: r })).filter((w, i, a) => w.kg < kg && (!i || w.kg > a[i - 1].kg));
 }
 
 export function formatSets(sets, loaded, unit) {
