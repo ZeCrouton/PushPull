@@ -251,7 +251,7 @@ function viewHome() {
         return `<div class="d"><span aria-hidden="true">${d}</span><span class="b ${cls}" role="img" aria-label="${label}">${doneDays.has(i) ? icon.check(16) : ''}</span></div>`;
       }).join('')}
     </div>
-    ${doneToday ? `<div class="notice ok"><span><b>Bien joué, séance faite aujourd’hui.</b> Récupère bien.</span></div>` : ''}
+    ${doneToday ? `<div class="notice ok" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px"><span><b>Bien joué, séance faite aujourd’hui.</b> Récupère bien.</span><button class="btn sm soft" data-act="undo-ask" data-idx="${state.log.indexOf(doneToday)}">Annuler</button></div>` : ''}
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <span class="kicker" style="font-size:12px">${isToday ? T('today') : `${T('next')} · ${WEEKDAYS[focus.day]}`}</span>
@@ -373,7 +373,7 @@ function viewSession(id) {
       </article>`;
     }).join('')}
     <div class="footer">
-      ${doneToday ? '<div class="notice ok"><span><b>Séance validée aujourd’hui.</b> Bravo !</span></div>' : ''}
+      ${doneToday ? `<div class="notice ok" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px"><span><b>Séance validée aujourd’hui.</b> Bravo !</span><button class="btn sm soft" data-act="undo-ask" data-idx="${state.log.findIndex((l) => l.date === todayISO() && l.session === id)}">Annuler</button></div>` : ''}
       <button class="btn" data-act="live-start" data-s="${id}">${icon.play(18)} ${state.live?.sessionId === id ? 'Reprendre la séance' : styleId() === 'original' ? 'Démarrer la séance guidée' : T('start')}</button>
       ${doneToday ? '' : `<button class="btn ghost" data-act="done" data-s="${id}">Marquer comme faite, sans détail</button>`}
     </div>
@@ -507,7 +507,8 @@ function viewProgress() {
       </button>`).join('')}</div>` : ''}
     <p class="group-title">Historique</p>
     ${log.length ? `<div class="list">${log.slice(0, 30).map((l) => `
-      <div class="row"><span class="lbl">${esc(l.name)}${l.exercises ? `<br><span class="small muted">${plural(totalSets(l), 'série')}${totalVolume(l) ? ` · ${Math.round(totalVolume(l)).toLocaleString('fr-FR')} kg soulevés` : ''}</span>` : ''}</span><span class="val">${esc(fmt(l.date))}</span></div>`).join('')}</div>`
+      <div class="row"><span class="lbl">${esc(l.name)}<br><span class="small muted">${esc(fmt(l.date))}${l.exercises ? ` · ${plural(totalSets(l), 'série')}${totalVolume(l) ? ` · ${Math.round(totalVolume(l)).toLocaleString('fr-FR')} kg` : ''}` : ''}</span></span>
+        <button class="icon-btn" data-act="undo-ask" data-idx="${state.log.indexOf(l)}" aria-label="Supprimer ${esc(l.name)} du ${esc(fmt(l.date))}" style="width:40px;height:40px">${icon.trash(16)}</button></div>`).join('')}</div>`
       : '<p class="muted">Aucune séance validée pour l’instant. La première est la plus importante !</p>'}
   </main>
   ${tabbar('progres')}`;
@@ -570,7 +571,7 @@ function viewLive() {
   return `
   <main class="screen live">
     <div class="topbar">
-      <button class="icon-btn" data-act="live-quit" aria-label="Quitter la séance">${icon.close(20)}</button>
+      <button class="icon-btn" data-act="live-quit" aria-label="Options de la séance">${icon.close(20)}</button>
       <div style="flex:1;display:grid;grid-template-columns:repeat(${L.items.length},minmax(0,1fr));gap:4px" aria-hidden="true">
         ${L.items.map((it, i) => `<span style="height:6px;border-radius:3px;background:${it.log.every((x) => x.done) ? 'var(--accent)' : i === L.idx ? 'var(--accent-mid)' : 'var(--surface-2)'}"></span>`).join('')}
       </div>
@@ -678,6 +679,7 @@ function viewSummary() {
     <div class="footer">
       <a class="btn" href="#/accueil">${T('back')}</a>
       <a class="btn ghost" href="#/progres">Voir mes progrès</a>
+      <button class="btn ghost" data-act="undo-ask" data-idx="${state.log.indexOf(entry)}" style="min-height:40px;font-size:14px;color:var(--muted)">Annuler l’enregistrement de cette séance</button>
     </div>
   </main>`;
 }
@@ -821,6 +823,21 @@ function sheetHtml() {
         <button class="btn ${sh.danger ? 'danger' : ''}" data-act="${sh.act}">${esc(sh.ok)}</button>
         ${sh.alt ? `<button class="btn ${sh.altDanger ? 'danger' : 'soft'}" data-act="${sh.alt.act}">${esc(sh.alt.label)}</button>` : ''}
         <button class="btn soft" data-act="sheet-close">Annuler</button>
+      </div>
+    </div>`;
+  }
+  if (sh.type === 'live-menu') {
+    return `
+    <div class="sheet-bg" data-act="sheet-close">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Options de la séance" data-stop>
+        <h2 style="font-size:22px">Que veux-tu faire ?</h2>
+        <button class="btn" data-act="live-pause">Mettre en pause</button>
+        <span class="small muted" style="margin-top:-4px">Reprends plus tard depuis l’accueil, rien n’est perdu.</span>
+        <button class="btn soft" data-act="live-reset-ex">Recommencer cet exercice</button>
+        <button class="btn soft" data-act="live-reset-all">Recommencer la séance à zéro</button>
+        <button class="btn danger" data-act="live-abandon">Abandonner la séance</button>
+        <span class="small muted" style="margin-top:-4px">Rien ne sera enregistré.</span>
+        <button class="btn ghost" data-act="sheet-close">Continuer la séance</button>
       </div>
     </div>`;
   }
@@ -1111,9 +1128,44 @@ const actions = {
   'live-prev': () => { const L = state.live; if (L.idx > 0) { L.idx--; persist(); lastRoute = null; render(); } },
   'rest-add': () => { const r = state.live.rest; if (r) { r.endsAt += 15000; r.total += 15; persist(); tick(); } },
   'rest-skip': () => { state.live.rest = null; persist(); render(); },
-  'live-quit': () => {
-    ui.sheet = { type: 'confirm', title: 'Quitter la séance ?', text: 'Tu peux la mettre en pause et la reprendre plus tard depuis l’accueil.', ok: 'Mettre en pause', act: 'live-pause', alt: { label: 'Abandonner la séance', act: 'live-abandon' }, altDanger: true };
+  'live-quit': () => { ui.sheet = { type: 'live-menu' }; drawOverlay(); },
+  'live-reset-ex': () => {
+    const L = state.live;
+    const item = L.items[L.idx];
+    item.plan = prescribe(item, state.log, { profile: state.profile, rir: L.rir, deload: L.deload });
+    item.log = Array.from({ length: item.sets }, () => ({ kg: item.plan.kg !== '' ? String(item.plan.kg) : '', reps: String(item.plan.reps), done: false }));
+    L.rest = null;
+    ui.sheet = null;
+    persist();
+    render();
+    toast('Exercice remis à zéro');
+  },
+  'live-reset-all': () => {
+    const id = state.live.sessionId;
+    if (!sessionById(id)) { state.live = null; ui.sheet = null; persist(); go('#/accueil'); toast('Cette séance n’existe plus dans ton programme'); return; }
+    state.live = buildLive(id);
+    ui.sheet = null;
+    persist();
+    lastRoute = null;
+    render();
+    toast('Séance remise à zéro');
+  },
+  'undo-ask': (el) => {
+    const i = Number(el.dataset.idx);
+    const l = state.log[i];
+    if (!l) return;
+    const date = new Date(l.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    ui.sheet = { type: 'confirm', title: 'Supprimer cette séance ?', text: `${l.name} du ${date} sera retirée de l’historique. Tes records et tes courbes seront recalculés.`, ok: 'Supprimer', act: 'undo-confirm', danger: true, idx: i };
     drawOverlay();
+  },
+  'undo-confirm': () => {
+    const i = ui.sheet.idx;
+    state.log.splice(i, 1);
+    ui.sheet = null;
+    ui.summary = null;
+    persist();
+    if (route().name === 'bilan') go('#/accueil'); else render();
+    toast('Séance supprimée');
   },
   'live-pause': () => { ui.sheet = null; drawOverlay(); go('#/accueil'); },
   'live-abandon': () => { state.live = null; ui.sheet = null; persist(); drawOverlay(); go('#/accueil'); toast('Séance abandonnée'); },
