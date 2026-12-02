@@ -18,7 +18,8 @@ export const DEFAULT_PROFILE = {
   muscles: {},
   zones: [],
   sante: [null, null, null, null, null, null, null],
-  exclus: []
+  exclus: [],
+  remplacements: {}
 };
 
 export function load() {
@@ -34,8 +35,8 @@ export function load() {
 
 export function save(state) {
   try {
-    const { profile, program, startDate, settings, log, onboarded } = state;
-    localStorage.setItem(KEY, JSON.stringify({ profile, program, startDate, settings, log, onboarded }));
+    const { profile, program, startDate, settings, log, onboarded, live } = state;
+    localStorage.setItem(KEY, JSON.stringify({ profile, program, startDate, settings, log, onboarded, live }));
     return true;
   } catch {
     return false;
@@ -52,7 +53,8 @@ export function fresh() {
     profile: { ...DEFAULT_PROFILE },
     program: null,
     startDate: null,
-    settings: { accent: '#E3171B' },
+    settings: { accent: '#E3171B', sound: true, vibrate: true },
+    live: null,
     log: [],
     onboarded: false
   };

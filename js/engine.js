@@ -182,7 +182,7 @@ export function generate(profile) {
       occurrence[m] = (occurrence[m] ?? -1) + 1;
       // Débutant : mêmes exercices d'une séance à l'autre pour apprendre et progresser.
       const r = ctx.level === 'debutant' || ctx.prudent ? 0 : occurrence[m];
-      const list = candidates(m, ctx).filter((e) => !used.has(e.id));
+      const list = applyPrefs(candidates(m, ctx), p.remplacements).filter((e) => !used.has(e.id));
       if (!list.length) continue;
       const k = Math.min(list.length, sets <= 4 ? 1 : sets <= 8 ? 2 : 3, Math.ceil(sets / 2));
       const compounds = list.filter((e) => e.t === 'c');
@@ -232,6 +232,25 @@ export function generate(profile) {
     reasons: reasons(ctx, split, built, planned ? trimmed / planned : 0, dropped, n),
     warnings: warnings.concat(balanceWarnings(p))
   };
+}
+
+// Remplacements choisis par l'utilisateur : l'exercice préféré prend la place de l'original,
+// tant qu'il reste faisable (matériel, zones sensibles, niveau).
+export function applyPrefs(list, prefs = {}) {
+  if (!prefs || !Object.keys(prefs).length) return list;
+  const ids = new Set(list.map((e) => e.id));
+  const resolve = (id) => {
+    let cur = id;
+    for (let k = 0; k < 6 && prefs[cur] && ids.has(prefs[cur]) && prefs[cur] !== cur; k++) cur = prefs[cur];
+    return cur;
+  };
+  const out = [];
+  const seen = new Set();
+  for (const e of list) {
+    const id = resolve(e.id);
+    if (!seen.has(id)) { seen.add(id); out.push(EXERCISE[id]); }
+  }
+  return out;
 }
 
 function rank(m, p) {
@@ -365,8 +384,16 @@ export function alternatives(profile, item, session) {
 
 export function swap(profile, item, newId) {
   const ctx = context(profile);
-  const ex = EXERCISE[newId];
-  const next = prescription(ex, item.sets, item.muscle, ctx);
+  return prescription(EXERCISE[newId], item.sets, item.muscle, ctx);
+}
+
+// Enregistre « je préfère newId à oldId » et nettoie les chaînes et les boucles.
+export function addPref(prefs = {}, oldId, newId) {
+  const next = { ...prefs };
+  for (const k of Object.keys(next)) if (next[k] === oldId) next[k] = newId;
+  next[oldId] = newId;
+  delete next[newId];
+  for (const k of Object.keys(next)) if (next[k] === k) delete next[k];
   return next;
 }
 

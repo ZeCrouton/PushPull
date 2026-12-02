@@ -6,6 +6,9 @@ Web app de musculation qui génère un programme adapté à chaque utilisateur :
 - **Données locales** : tout est stocké sur l'appareil (localStorage). Export / import d'une sauvegarde JSON dans les réglages.
 - **Installable et hors ligne** (PWA) : pratique en salle quand le réseau capte mal.
 - **Sans IA** : le programme sort d'un moteur de règles déterministe (même profil = même programme).
+- **Séance guidée** : saisie des charges et répétitions, suggestion de charge à partir de la dernière fois (double progression), minuteur de repos avec bip et vibration, écran maintenu allumé, pause et reprise.
+- **Progrès** : séries par semaine, courbe par exercice (charge max estimée), records, historique.
+- **Remplacements retenus** : un exercice remplacé l'est dans toutes les séances, même après un recalcul du programme.
 
 ## Lancer en local
 
@@ -33,6 +36,7 @@ Fichiers statiques : GitHub Pages (Settings → Pages → branche `main`, dossie
 | `js/main.js` | Navigation, écrans et actions |
 | `js/theme.js` | Couleur d'accent réglable (contrastes calculés automatiquement) |
 | `js/store.js` | Stockage local, export / import |
+| `js/progress.js` | Dernières performances, suggestion de charge, records, volumes |
 
 ## Règles du moteur (résumé)
 

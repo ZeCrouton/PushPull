@@ -1,7 +1,7 @@
 // Fonctionnement hors ligne : l'app est mise en cache à la première visite.
 // Change VERSION à chaque mise en ligne pour que les téléphones récupèrent la nouvelle version.
 
-const VERSION = 'pushpull-v1.0.0';
+const VERSION = 'pushpull-v1.1.0';
 const SHELL = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const SHELL = [
   './js/store.js',
   './js/theme.js',
   './js/ui.js',
+  './js/progress.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
