@@ -2,7 +2,7 @@
 
 import { EXERCISE } from './exercises.js';
 
-const LOADED = ['barre', 'halteres', 'kettlebell', 'poulie', 'machines', 'presse'];
+const LOADED = ['barre', 'barre_ez', 'trap_bar', 'halteres', 'kettlebell', 'disque', 'gilet_leste', 'poulie', 'machines', 'smith', 'presse'];
 
 // L'exercice se fait-il avec une charge en kg ?
 export function hasLoad(ex) {
@@ -12,7 +12,8 @@ export function hasLoad(ex) {
 // Plus petit saut de charge réaliste selon le matériel.
 export function increment(ex) {
   const gear = ex.eq.flatMap((r) => r.split('|'));
-  if (gear.includes('barre') || gear.includes('presse')) return 2.5;
+  if (gear.includes('disque')) return 5;
+  if (gear.some((g) => ['barre', 'barre_ez', 'trap_bar', 'smith', 'presse', 'gilet_leste'].includes(g))) return 2.5;
   if (gear.includes('kettlebell') && !gear.includes('halteres')) return 4;
   if (gear.includes('halteres')) return 2;
   return 2.5;
@@ -61,7 +62,9 @@ const RATIO = {
   presse: 2.0, presse_pecs: 0.8, tirage_vertical: 0.8, rowing_poulie: 0.8, rowing_machine: 0.8,
   dm_machine: 0.55, pec_deck: 0.6, ecarte_poulie: 0.2, elev_lat_poulie: 0.07, face_pull: 0.32,
   ext_poulie: 0.42, curl_poulie: 0.36, crunch_poulie: 0.5, kick_poulie: 0.15, leg_ext: 0.7, leg_curl: 0.55,
-  abduction_machine: 0.8, mollets_presse: 1.5, mollets_assis: 0.8, pallof: 0.12
+  abduction_machine: 0.8, mollets_presse: 1.5, mollets_assis: 0.8, pallof: 0.12,
+  dc_smith: 0.9, squat_smith: 1.1, sdt_trap: 1.5, landmine_press: 0.35, rowing_landmine: 0.6,
+  elev_front_disque: 0.13, russian_twist: 0.1, mollets_smith: 1.2
 };
 const LOWER = ['quadris', 'fessiers', 'ischios', 'mollets', 'lombaires'];
 const LEVEL_F = { debutant: 0.6, intermediaire: 1, avance: 1.3 };
@@ -84,13 +87,20 @@ export const perDumbbell = (ex) => gearOf(ex).includes('halteres') && !['ext_nuq
 // Arrondi à ce qui existe vraiment : disques de 1,25 kg, haltères de 2 en 2, plaques de machine de 5 kg…
 export function roundLoad(ex, kg) {
   const g = gearOf(ex);
+  const has = (id) => g.includes(id);
   let step = 2.5, min = 2.5;
-  if (g.includes('barre')) { step = 2.5; min = ['curl_barre', 'barre_front'].includes(ex.id) ? 10 : 20; }
-  else if (g.includes('presse')) { step = 5; min = 20; }
-  else if (g.includes('machines')) { step = 5; min = 5; }
-  else if (g.includes('poulie')) { step = 2.5; min = 2.5; }
-  else if (g.includes('halteres')) { step = 2; min = 2; }
-  else if (g.includes('kettlebell')) { step = 4; min = 8; }
+  if (has('landmine')) { step = 2.5; min = 5; }
+  else if (has('gilet_leste')) { step = 2.5; min = 2.5; }
+  else if (has('disque') && !has('halteres')) { step = 5; min = 5; }
+  else if (has('smith')) { step = 2.5; min = 10; }
+  else if (has('trap_bar') && !has('halteres')) { step = 2.5; min = 20; }
+  else if (has('barre')) { step = 2.5; min = ['curl_barre', 'barre_front'].includes(ex.id) ? 10 : 20; }
+  else if (has('barre_ez')) { step = 2.5; min = 10; }
+  else if (has('presse')) { step = 5; min = 20; }
+  else if (has('machines')) { step = 5; min = 5; }
+  else if (has('poulie')) { step = 2.5; min = 2.5; }
+  else if (has('halteres')) { step = 2; min = 2; }
+  else if (has('kettlebell')) { step = 4; min = 8; }
   return Math.max(min, Math.round(kg / step) * step);
 }
 
@@ -150,8 +160,26 @@ export function prescribe(item, log, { profile, rir = 2, deload = false }) {
     }
   }
 
+  // Plafond du matériel : charge max des haltères ou de la kettlebell.
+  const cap = gearCap(ex, profile);
+  if (cap && out.kg !== '' && out.kg > cap) {
+    out.kg = cap;
+    out.reps = item.max;
+    out.text = `Tes ${gearOf(ex).includes('halteres') ? 'haltères' : 'kettlebells'} vont jusqu'à ${fmtKg(cap)} kg : vise le haut de la fourchette, ralentis la descente (3 s) et marque une pause en bas.`;
+    out.capped = true;
+  }
   out.warmup = warmupFor(item, out.kg);
   return out;
+}
+
+export function gearCap(ex, profile) {
+  const g = gearOf(ex);
+  const h = Number(profile.halteresMax) || 0;
+  const k = Number(profile.kettlebellMax) || 0;
+  if (g.includes('halteres') && g.includes('kettlebell')) return h && k ? Math.max(h, k) : 0;
+  if (g.includes('halteres')) return h;
+  if (g.includes('kettlebell')) return k;
+  return 0;
 }
 
 // Séries d'échauffement pour les gros mouvements chargés.

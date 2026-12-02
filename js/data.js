@@ -24,25 +24,57 @@ export const BALANCE = [
   ['biceps', 'triceps', 'Biceps sans triceps : le bras se développe de façon déséquilibrée.']
 ];
 
-export const EQUIPMENT = [
-  { id: 'barre', label: 'Barre olympique', sub: 'Avec disques' },
-  { id: 'rack', label: 'Rack / cage', sub: 'Squat, développé' },
-  { id: 'banc', label: 'Banc', sub: 'Plat ou réglable' },
-  { id: 'halteres', label: 'Haltères', sub: 'Paire réglable ou fixes' },
-  { id: 'poulie', label: 'Poulie', sub: 'Haute et basse' },
-  { id: 'machines', label: 'Machines guidées', sub: 'Pec deck, leg curl…' },
-  { id: 'presse', label: 'Presse à cuisses', sub: 'Guidée' },
-  { id: 'traction', label: 'Barre de traction', sub: 'Fixe ou de porte' },
-  { id: 'kettlebell', label: 'Kettlebell', sub: 'Au moins une' },
-  { id: 'elastiques', label: 'Élastiques', sub: 'Plusieurs tensions' }
+export const EQUIPMENT_GROUPS = [
+  { id: 'libres', label: 'Barres et poids libres' },
+  { id: 'supports', label: 'Bancs, racks et barres' },
+  { id: 'machines', label: 'Machines' },
+  { id: 'accessoires', label: 'Accessoires' },
+  { id: 'cardio', label: 'Cardio (échauffement et finishers)' }
 ];
 
+export const EQUIPMENT = [
+  { id: 'barre', g: 'libres', label: 'Barre olympique', sub: 'Avec disques' },
+  { id: 'barre_ez', g: 'libres', label: 'Barre EZ', sub: 'Barre coudée pour bras' },
+  { id: 'trap_bar', g: 'libres', label: 'Barre hexagonale', sub: 'Trap bar' },
+  { id: 'halteres', g: 'libres', label: 'Haltères', sub: 'Paire réglable ou fixes' },
+  { id: 'kettlebell', g: 'libres', label: 'Kettlebell', sub: 'Au moins une' },
+  { id: 'disque', g: 'libres', label: 'Disques en fonte', sub: 'Utilisés seuls' },
+  { id: 'medecine_ball', g: 'libres', label: 'Médecine-ball', sub: 'Ou slam ball' },
+  { id: 'gilet_leste', g: 'libres', label: 'Gilet ou ceinture de lest', sub: 'Pour lester le poids du corps' },
+  { id: 'banc', g: 'supports', label: 'Banc', sub: 'Plat ou réglable' },
+  { id: 'rack', g: 'supports', label: 'Rack / cage', sub: 'Squat, développé' },
+  { id: 'traction', g: 'supports', label: 'Barre de traction', sub: 'Fixe ou de porte' },
+  { id: 'barres_paralleles', g: 'supports', label: 'Barres parallèles', sub: 'Station de dips' },
+  { id: 'chaise_romaine', g: 'supports', label: 'Chaise romaine', sub: 'Relevés de genoux, dips' },
+  { id: 'banc_lombaires', g: 'supports', label: 'Banc à lombaires', sub: 'Extension à 45°' },
+  { id: 'step', g: 'supports', label: 'Step / box', sub: 'Caisse ou marche stable' },
+  { id: 'landmine', g: 'supports', label: 'Landmine', sub: 'Support de barre au sol' },
+  { id: 'poulie', g: 'machines', label: 'Poulie', sub: 'Haute et basse' },
+  { id: 'machines', g: 'machines', label: 'Machines guidées', sub: 'Pec deck, leg curl…' },
+  { id: 'smith', g: 'machines', label: 'Smith machine', sub: 'Barre guidée' },
+  { id: 'presse', g: 'machines', label: 'Presse à cuisses', sub: 'Guidée' },
+  { id: 'elastiques', g: 'accessoires', label: 'Élastiques', sub: 'Bandes à poignées ou longues' },
+  { id: 'mini_bandes', g: 'accessoires', label: 'Mini-bandes', sub: 'Élastiques de hanches' },
+  { id: 'trx', g: 'accessoires', label: 'Sangles de suspension', sub: 'Type TRX' },
+  { id: 'anneaux', g: 'accessoires', label: 'Anneaux de gym', sub: 'À suspendre' },
+  { id: 'roue_abdos', g: 'accessoires', label: 'Roulette à abdos', sub: 'Ab wheel' },
+  { id: 'swiss_ball', g: 'accessoires', label: 'Swiss ball', sub: 'Ballon de gym' },
+  { id: 'poignees_pompes', g: 'accessoires', label: 'Poignées de pompes', sub: 'Ou parallettes' },
+  { id: 'corde_sauter', g: 'cardio', label: 'Corde à sauter', sub: '' },
+  { id: 'rameur', g: 'cardio', label: 'Rameur', sub: '' },
+  { id: 'velo', g: 'cardio', label: 'Vélo d\u2019appartement', sub: 'Ou vélo de biking' },
+  { id: 'tapis_course', g: 'cardio', label: 'Tapis de course', sub: '' },
+  { id: 'elliptique', g: 'cardio', label: 'Vélo elliptique', sub: '' }
+];
+
+export const CARDIO = ['rameur', 'velo', 'elliptique', 'tapis_course', 'corde_sauter'];
+
 export const EQUIPMENT_PRESETS = [
-  { id: 'salle', label: 'Salle complète', items: EQUIPMENT.map((e) => e.id) },
-  { id: 'home', label: 'Home gym', items: ['barre', 'rack', 'banc', 'halteres', 'traction', 'elastiques'] },
-  { id: 'halt', label: 'Haltères seuls', items: ['halteres', 'banc'] },
+  { id: 'salle', label: 'Salle complète', items: EQUIPMENT.map((e) => e.id).filter((id) => !['gilet_leste', 'anneaux'].includes(id)) },
+  { id: 'home', label: 'Home gym', items: ['barre', 'barre_ez', 'disque', 'rack', 'banc', 'halteres', 'traction', 'elastiques', 'roue_abdos'] },
+  { id: 'halt', label: 'Haltères et banc', items: ['halteres', 'banc'] },
   { id: 'pdc', label: 'Poids du corps', items: [] },
-  { id: 'elast', label: 'Élastiques', items: ['elastiques'] }
+  { id: 'nomade', label: 'Nomade', items: ['elastiques', 'mini_bandes', 'trx', 'corde_sauter'] }
 ];
 
 export const ZONES = [

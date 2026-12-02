@@ -86,7 +86,7 @@ export function candidates(muscle, ctx, { allowHarder = true } = {}) {
     base = base.filter((e) => !(e.r && ids.has(e.r)));
   }
   // Les variantes de dépannage (sans matériel) passent après celles qui utilisent le matériel.
-  const order = (list) => [...list].sort((a, b) => (a.fb - b.fb) || (ctx.level === 'debutant' || ctx.prudent ? a.d - b.d : 0));
+  const order = (list) => [...list].sort((a, b) => (a.fb - b.fb) || (b.boost - a.boost) || (ctx.level === 'debutant' || ctx.prudent ? a.d - b.d : 0));
   const ok = order(base.filter((e) => e.d <= ctx.maxDiff));
   if (ok.length || !allowHarder) return ok;
   // Aucun exercice au bon niveau : on accepte le palier au-dessus (jamais au-delà pour un profil prudent).
@@ -182,7 +182,9 @@ export function generate(profile) {
       occurrence[m] = (occurrence[m] ?? -1) + 1;
       // Débutant : mêmes exercices d'une séance à l'autre pour apprendre et progresser.
       const r = ctx.level === 'debutant' || ctx.prudent ? 0 : occurrence[m];
-      const list = applyPrefs(candidates(m, ctx), p.remplacements).filter((e) => !used.has(e.id));
+      const all = applyPrefs(candidates(m, ctx), p.remplacements).filter((e) => !used.has(e.id));
+      // Les variantes de dépannage ne servent que s'il n'y a rien de mieux.
+      const list = all.some((e) => !e.fb) ? all.filter((e) => !e.fb || Object.values(p.remplacements || {}).includes(e.id)) : all;
       if (!list.length) continue;
       const k = Math.min(list.length, sets <= 4 ? 1 : sets <= 8 ? 2 : 3, Math.ceil(sets / 2));
       const compounds = list.filter((e) => e.t === 'c');

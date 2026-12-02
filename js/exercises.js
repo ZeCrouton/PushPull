@@ -96,7 +96,7 @@ export const EXERCISES = [
   // Biceps
   X('curl_halteres', 'Curl haltères', 'biceps', ['avantbras'], ['halteres'], 'i', 1, [],
     ['Coudes fixes le long du corps', 'Tourne les paumes vers le haut', 'Descends complètement']),
-  X('curl_barre', 'Curl barre', 'biceps', ['avantbras'], ['barre'], 'i', 1, ['poignets'],
+  X('curl_barre', 'Curl barre', 'biceps', ['avantbras'], ['barre|barre_ez'], 'i', 1, ['poignets'],
     ['Coudes fixes', 'Pas d’élan avec le dos', 'Contrôle la descente']),
   X('curl_marteau', 'Curl marteau', 'biceps', ['avantbras'], ['halteres'], 'i', 1, [],
     ['Pouces vers le haut', 'Coudes fixes', 'Monte sans balancer']),
@@ -112,7 +112,7 @@ export const EXERCISES = [
   // Triceps
   X('ext_poulie', 'Extension triceps à la poulie', 'triceps', [], ['poulie'], 'i', 1, [],
     ['Coudes collés au corps', 'Tends complètement les bras', 'Remonte lentement']),
-  X('barre_front', 'Barre au front', 'triceps', [], ['barre', 'banc'], 'i', 2, ['coudes'],
+  X('barre_front', 'Barre au front', 'triceps', [], ['barre|barre_ez', 'banc'], 'i', 2, ['coudes'],
     ['Bras verticaux', 'Barre vers le front, coudes fixes', 'Tends sans bouger les épaules']),
   X('ext_nuque', 'Extension nuque haltère', 'triceps', [], ['halteres'], 'i', 1, ['epaules', 'coudes'],
     ['Haltère tenue à deux mains', 'Coudes pointés vers le haut', 'Descends derrière la tête']),
@@ -130,9 +130,9 @@ export const EXERCISES = [
   // Avant-bras
   X('curl_poignets', 'Curl poignets haltères', 'avantbras', [], ['halteres', 'banc'], 'i', 1, ['poignets'],
     ['Avant-bras posés sur le banc', 'Seul le poignet bouge', 'Amplitude complète']),
-  X('farmer', 'Marche du fermier', 'avantbras', ['abdos'], ['halteres|kettlebell'], 'c', 1, [],
+  X('farmer', 'Marche du fermier', 'avantbras', ['abdos'], ['halteres|kettlebell|trap_bar'], 'c', 1, [],
     ['Charges lourdes de chaque côté', 'Épaules basses, buste droit', 'Petits pas réguliers'], 'sec'),
-  X('suspension', 'Suspension à la barre', 'avantbras', ['dos'], ['traction'], 'i', 1, ['epaules'],
+  X('suspension', 'Suspension à la barre', 'avantbras', ['dos'], ['traction|anneaux'], 'i', 1, ['epaules'],
     ['Bras tendus, épaules engagées', 'Respire calmement', 'Lâche avant de glisser'], 'sec'),
 
   // Abdos
@@ -144,11 +144,11 @@ export const EXERCISES = [
     ['Dos plaqué au sol', 'Tends bras et jambe opposés', 'Mouvement lent']),
   X('crunch', 'Crunch', 'abdos', [], [], 'i', 1, ['nuque'],
     ['Mains sur la poitrine', 'Enroule le haut du dos', 'Expire en montant']),
-  X('releve_jambes', 'Relevé de jambes suspendu', 'abdos', [], ['traction'], 'i', 2, ['epaules', 'dos'],
+  X('releve_jambes', 'Relevé de jambes suspendu', 'abdos', [], ['traction|anneaux'], 'i', 2, ['epaules', 'dos'],
     ['Pas de balancier', 'Enroule le bassin', 'Descends lentement']),
   X('crunch_poulie', 'Crunch à la poulie', 'abdos', [], ['poulie'], 'i', 2, ['nuque'],
     ['À genoux, corde près de la tête', 'Enroule le buste', 'Les hanches ne bougent pas']),
-  X('pallof', 'Pallof press', 'abdos', [], ['poulie|elastiques'], 'i', 1, [],
+  X('pallof', 'Pallof press', 'abdos', [], ['poulie|elastiques|landmine'], 'i', 1, [],
     ['Debout de profil', 'Pousse les mains devant toi', 'Résiste à la rotation']),
 
   // Lombaires
@@ -156,7 +156,7 @@ export const EXERCISES = [
     ['À quatre pattes, dos plat', 'Tends bras et jambe opposés', 'Garde le bassin immobile']),
   X('superman', 'Superman', 'lombaires', ['fessiers'], [], 'i', 1, ['dos', 'nuque'],
     ['Allongé sur le ventre', 'Décolle bras et jambes', 'Regard vers le sol']),
-  X('extension_lombaires', 'Extension lombaires au banc', 'lombaires', ['fessiers', 'ischios'], ['machines'], 'i', 1, ['dos'],
+  X('extension_lombaires', 'Extension lombaires au banc', 'lombaires', ['fessiers', 'ischios'], ['banc_lombaires|machines|chaise_romaine'], 'i', 1, ['dos'],
     ['Hanches au bord de l’appui', 'Remonte jusqu’à l’alignement', 'Pas d’hyperextension']),
 
   // Quadriceps
@@ -176,7 +176,7 @@ export const EXERCISES = [
     ['Pieds à largeur d’épaules', 'Fesses en arrière', 'Talons au sol']),
   X('chaise', 'Chaise contre un mur', 'quadris', [], [], 'i', 1, [],
     ['Dos collé au mur', 'Cuisses parallèles au sol si possible', 'Genoux au-dessus des chevilles'], 'sec'),
-  X('step_up', 'Montées sur banc', 'quadris', ['fessiers'], ['banc'], 'c', 1, ['genoux', 'chevilles'],
+  X('step_up', 'Montées sur banc', 'quadris', ['fessiers'], ['banc|step'], 'c', 1, ['genoux', 'chevilles'],
     ['Pied entier sur le banc', 'Pousse sur la jambe haute', 'Redescends en contrôle']),
   X('squat_elastique', 'Squat à l’élastique', 'quadris', ['fessiers'], ['elastiques'], 'c', 1, [],
     ['Élastique sous les pieds, aux épaules', 'Buste droit', 'Pousse dans les talons']),
@@ -190,7 +190,7 @@ export const EXERCISES = [
     ['Pieds proches des fesses', 'Monte le bassin', 'Serre les fessiers en haut']),
   X('kick_poulie', 'Kickback fessier à la poulie', 'fessiers', [], ['poulie'], 'i', 1, [],
     ['Sangle à la cheville', 'Jambe vers l’arrière', 'Le dos ne cambre pas']),
-  X('abduction_elastique', 'Abduction à l’élastique', 'fessiers', [], ['elastiques'], 'i', 1, [],
+  X('abduction_elastique', 'Abduction à l’élastique', 'fessiers', [], ['elastiques|mini_bandes'], 'i', 1, [],
     ['Élastique au-dessus des genoux', 'Écarte les genoux', 'Garde la tension']),
   X('abduction_machine', 'Abduction à la machine', 'fessiers', [], ['machines'], 'i', 1, [],
     ['Dos collé', 'Écarte en contrôle', 'Retour lent']),
@@ -221,34 +221,97 @@ export const EXERCISES = [
   X('mollets_presse', 'Mollets à la presse', 'mollets', [], ['presse'], 'i', 1, [],
     ['Avant des pieds sur le plateau', 'Genoux tendus mais pas verrouillés', 'Amplitude complète']),
   X('mollets_assis', 'Mollets assis à la machine', 'mollets', [], ['machines'], 'i', 1, [],
-    ['Genoux sous l’appui', 'Monte haut', 'Descends lentement'])
+    ['Genoux sous l’appui', 'Monte haut', 'Descends lentement']),
+  // Matériel complémentaire
+  X('dips', 'Dips aux barres parallèles', 'pecs', ['triceps', 'epaules'], ['barres_paralleles|chaise_romaine'], 'c', 2, ['epaules', 'poignets'],
+    ['Buste légèrement penché en avant', 'Descends jusqu’à 90° aux coudes', 'Épaules basses, loin des oreilles']),
+  X('dips_triceps', 'Dips buste droit', 'triceps', ['pecs'], ['barres_paralleles|chaise_romaine'], 'c', 2, ['epaules', 'coudes'],
+    ['Buste bien droit', 'Coudes le long du corps', 'Tends complètement en haut']),
+  X('dips_anneaux', 'Dips aux anneaux', 'pecs', ['triceps'], ['anneaux'], 'c', 3, ['epaules', 'poignets'],
+    ['Anneaux serrés contre le corps', 'Contrôle chaque centimètre', 'Bras verrouillés en haut']),
+  X('pompes_poignees', 'Pompes sur poignées', 'pecs', ['triceps', 'epaules'], ['poignees_pompes'], 'c', 1, [],
+    ['Poignets droits sur les poignées', 'Descends plus bas qu’au sol', 'Corps gainé']),
+  X('pompes_lestees', 'Pompes lestées', 'pecs', ['triceps', 'epaules'], ['gilet_leste'], 'c', 2, ['poignets'],
+    ['Gilet bien ajusté', 'Corps gainé, bassin aligné', 'Poitrine près du sol']),
+  X('pompes_trx', 'Pompes aux sangles', 'pecs', ['triceps', 'abdos'], ['trx|anneaux'], 'c', 2, ['epaules'],
+    ['Poignées à hauteur de poitrine', 'Corps incliné et gainé', 'Plus tu es bas, plus c’est dur']),
+  X('dc_smith', 'Développé couché à la Smith', 'pecs', ['triceps', 'epaules'], ['smith', 'banc'], 'c', 1, ['epaules'],
+    ['Barre au-dessus du bas des pecs', 'Omoplates serrées', 'Descente contrôlée']),
+  X('tractions_lestees', 'Tractions lestées', 'dos', ['biceps'], ['traction', 'gilet_leste'], 'c', 3, ['epaules', 'coudes'],
+    ['Lest bien fixé', 'Pars bras tendus', 'Menton au-dessus de la barre']),
+  X('rowing_trx', 'Rowing aux sangles', 'dos', ['biceps'], ['trx|anneaux'], 'c', 1, [],
+    ['Corps incliné et gainé', 'Tire les coudes en arrière', 'Plus tes pieds avancent, plus c’est dur']),
+  X('rowing_landmine', 'Rowing landmine', 'dos', ['biceps'], ['barre', 'landmine'], 'c', 1, ['dos'],
+    ['À cheval sur la barre, dos plat', 'Tire la barre vers la poitrine', 'Serre les omoplates']),
+  X('landmine_press', 'Développé landmine', 'epaules', ['pecs', 'triceps'], ['barre', 'landmine'], 'c', 1, [],
+    ['Un genou au sol ou debout', 'Pousse la barre en diagonale', 'Doux pour les épaules']),
+  X('elev_front_disque', 'Élévation frontale au disque', 'epaules', [], ['disque'], 'i', 1, ['epaules'],
+    ['Disque tenu à deux mains', 'Monte jusqu’à hauteur des yeux', 'Pas d’élan']),
+  X('curl_trx', 'Curl aux sangles', 'biceps', [], ['trx|anneaux'], 'i', 1, [],
+    ['Paumes vers le haut', 'Coudes hauts et fixes', 'Ramène les mains vers le front']),
+  X('ext_triceps_trx', 'Extension triceps aux sangles', 'triceps', [], ['trx|anneaux'], 'i', 2, ['coudes'],
+    ['Corps incliné, bras tendus', 'Plie les coudes, mains vers le front', 'Tends en gardant les coudes fixes']),
+  X('roulette_genoux', 'Roulette à abdos à genoux', 'abdos', ['lombaires'], ['roue_abdos'], 'i', 1, ['dos'],
+    ['À genoux, bras tendus', 'Avance sans creuser le dos', 'Reviens en enroulant le bassin']),
+  X('roulette', 'Roulette à abdos debout', 'abdos', ['lombaires', 'epaules'], ['roue_abdos'], 'i', 3, ['dos', 'epaules'],
+    ['Pieds écartés, fessiers serrés', 'Va aussi loin que le dos reste plat', 'Remonte en contractant les abdos']),
+  X('releve_genoux_chaise', 'Relevé de genoux à la chaise romaine', 'abdos', [], ['chaise_romaine'], 'i', 1, [],
+    ['Dos collé au dossier', 'Monte les genoux vers la poitrine', 'Enroule le bassin en haut']),
+  X('crunch_swiss', 'Crunch sur swiss ball', 'abdos', [], ['swiss_ball'], 'i', 1, ['nuque'],
+    ['Bas du dos sur le ballon', 'Enroule le buste', 'Mains sur la poitrine']),
+  X('russian_twist', 'Russian twist', 'abdos', [], ['disque|medecine_ball|halteres|kettlebell'], 'i', 1, ['dos'],
+    ['Assis, buste incliné en arrière', 'Tourne les épaules, pas que les bras', 'Pieds au sol pour commencer']),
+  X('slam_ball', 'Slam ball', 'abdos', ['dos', 'epaules'], ['medecine_ball'], 'c', 1, ['dos', 'epaules'],
+    ['Ballon au-dessus de la tête', 'Lance au sol de toutes tes forces', 'Fléchis les genoux en ramassant']),
+  X('squat_smith', 'Squat à la Smith', 'quadris', ['fessiers'], ['smith'], 'c', 1, ['genoux'],
+    ['Pieds légèrement en avant', 'Descends en contrôle', 'Pousse dans les talons']),
+  X('sdt_trap', 'Soulevé de terre barre hexagonale', 'quadris', ['fessiers', 'ischios', 'dos'], ['trap_bar'], 'c', 2, ['dos'],
+    ['Au centre de la barre, poignées au milieu', 'Dos plat, poitrine sortie', 'Pousse le sol avec les jambes']),
+  X('box_jump', 'Sauts sur box', 'quadris', ['fessiers', 'mollets'], ['step'], 'c', 2, ['genoux', 'chevilles'],
+    ['Box à hauteur raisonnable', 'Atterris en douceur, genoux souples', 'Redescends en marchant']),
+  X('marche_laterale', 'Marche latérale à la mini-bande', 'fessiers', [], ['mini_bandes'], 'i', 1, [],
+    ['Bande au-dessus des genoux', 'Légère flexion, pas chassés', 'Garde la tension tout du long']),
+  X('pont_mini_bande', 'Pont fessier à la mini-bande', 'fessiers', ['ischios'], ['mini_bandes'], 'i', 1, [],
+    ['Bande au-dessus des genoux', 'Écarte les genoux en montant', 'Marque l’arrêt en haut']),
+  X('leg_curl_swiss', 'Leg curl sur swiss ball', 'ischios', ['fessiers'], ['swiss_ball'], 'i', 1, [],
+    ['Talons sur le ballon, bassin haut', 'Ramène le ballon vers les fesses', 'Garde le bassin levé']),
+  X('leg_curl_trx', 'Leg curl aux sangles', 'ischios', ['fessiers'], ['trx'], 'i', 2, [],
+    ['Talons dans les sangles', 'Bassin haut', 'Ramène les talons vers les fesses']),
+  X('mollets_smith', 'Mollets à la Smith', 'mollets', [], ['smith'], 'i', 1, ['chevilles'],
+    ['Avant des pieds sur un disque', 'Monte haut', 'Étirement complet en bas'])
 ];
 
 // Variantes plus faciles d'un exercice : écartées pour les niveaux intermédiaire et avancé
 // quand la version de référence est faisable.
-const REGRESSIONS = { tractions_assistees: 'tractions', pompes_inclinees: 'pompes', squat_pdc: 'squat_goblet' };
+const REGRESSIONS = { tractions_assistees: 'tractions', pompes_inclinees: 'pompes', squat_pdc: 'squat_goblet', roulette_genoux: 'roulette' };
 
 // Schémas de mouvement : évitent deux exercices identiques dans une même séance.
 const PATTERNS = {
-  plat: ['dc_barre', 'dc_halteres', 'presse_pecs', 'pompes', 'pompes_inclinees', 'dc_elastique'],
+  plat: ['dc_barre', 'dc_halteres', 'presse_pecs', 'pompes', 'pompes_inclinees', 'dc_elastique', 'pompes_poignees', 'pompes_lestees', 'pompes_trx', 'dc_smith'],
+  dips: ['dips', 'dips_anneaux'],
   incline: ['di_halteres', 'di_barre'],
   ecarte: ['ecarte_halteres', 'ecarte_poulie', 'pec_deck', 'ecarte_elastique'],
-  vertical: ['tractions', 'tractions_assistees', 'tirage_vertical', 'tirage_vertical_elastique'],
-  horizontal: ['rowing_barre', 'rowing_haltere', 'rowing_poulie', 'rowing_machine', 'rowing_inverse', 'tirage_elastique', 'rowing_kb', 'rowing_table'],
-  press: ['dm_halteres', 'dm_barre', 'dm_machine', 'dm_elastique', 'pike_pushup'],
+  vertical: ['tractions', 'tractions_assistees', 'tirage_vertical', 'tirage_vertical_elastique', 'tractions_lestees'],
+  horizontal: ['rowing_barre', 'rowing_haltere', 'rowing_poulie', 'rowing_machine', 'rowing_inverse', 'tirage_elastique', 'rowing_kb', 'rowing_table', 'rowing_trx', 'rowing_landmine'],
+  press: ['dm_halteres', 'dm_barre', 'dm_machine', 'dm_elastique', 'pike_pushup', 'landmine_press'],
   lateral: ['elev_lat', 'elev_lat_poulie', 'elev_lat_elastique'],
   arriere: ['oiseau', 'face_pull', 'face_pull_elastique', 'ytw'],
-  squat: ['squat_barre', 'squat_goblet', 'presse', 'squat_pdc', 'squat_elastique'],
+  squat: ['squat_barre', 'squat_goblet', 'presse', 'squat_pdc', 'squat_elastique', 'squat_smith', 'sdt_trap'],
   fente: ['fentes', 'fentes_bulgares', 'step_up'],
   charniere: ['sdt_roumain_barre', 'sdt_roumain_halt', 'sdt', 'swing_kb'],
-  flexion: ['leg_curl', 'leg_curl_elastique', 'pont_1jambe', 'pont_ischios_sol'],
+  flexion: ['leg_curl', 'leg_curl_elastique', 'pont_1jambe', 'pont_ischios_sol', 'leg_curl_swiss', 'leg_curl_trx'],
   thrust: ['hip_thrust_barre', 'hip_thrust_halt', 'pont_fessier'],
-  abduction: ['abduction_elastique', 'abduction_machine', 'kick_poulie']
+  abduction: ['abduction_elastique', 'abduction_machine', 'kick_poulie', 'marche_laterale'],
+  roue: ['roulette', 'roulette_genoux']
 };
 // Variantes de dépannage, utiles surtout sans matériel.
 const FALLBACKS = ['rowing_table', 'ytw', 'dips_chaise', 'curl_serviette', 'squat_pdc', 'pont_ischios_sol', 'chaise'];
 
+// Exercices mis en avant quand l'utilisateur possède le matériel dédié.
+const BOOSTED = ['roulette', 'roulette_genoux', 'releve_genoux_chaise', 'crunch_swiss', 'russian_twist', 'slam_ball', 'pompes_poignees', 'pompes_lestees', 'rowing_trx', 'leg_curl_swiss', 'sdt_trap', 'landmine_press'];
+
 for (const e of EXERCISES) {
+  e.boost = BOOSTED.includes(e.id) ? 1 : 0;
   e.r = REGRESSIONS[e.id] || null;
   e.fb = FALLBACKS.includes(e.id) ? 1 : 0;
   e.p = Object.keys(PATTERNS).find((k) => PATTERNS[k].includes(e.id)) || e.id;

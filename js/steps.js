@@ -1,6 +1,6 @@
 // Les 8 étapes du questionnaire, réutilisées telles quelles pour modifier le profil.
 
-import { LEVELS, GOALS, EQUIPMENT, EQUIPMENT_PRESETS, MUSCLES, ZONES, HEALTH_QUESTIONS, WEEKDAYS, BALANCE, MUSCLE } from './data.js';
+import { LEVELS, GOALS, EQUIPMENT, EQUIPMENT_GROUPS, EQUIPMENT_PRESETS, MUSCLES, ZONES, HEALTH_QUESTIONS, WEEKDAYS, BALANCE, MUSCLE } from './data.js';
 import { esc, icon, bodyMap } from './ui.js';
 
 const option = (key, o, current) => `
@@ -96,13 +96,21 @@ export const STEPS = [
         ${EQUIPMENT_PRESETS.map((p) => `<button class="chip" data-act="preset-eq" data-val="${p.id}" aria-pressed="${d.presetMateriel === p.id}">${p.label}</button>`).join('')}
       </div>
       <p class="small muted">Détail · touche pour activer ou retirer</p>
-      <div class="grid2">
-        ${EQUIPMENT.map((e) => `
-          <button class="toggle" data-act="toggle-eq" data-val="${e.id}" aria-pressed="${d.materiel.includes(e.id)}">
-            <span><b>${e.label}</b><span>${e.sub}</span></span>
-            <span class="check">${d.materiel.includes(e.id) ? icon.check(14) : ''}</span>
-          </button>`).join('')}
-      </div>
+      ${EQUIPMENT_GROUPS.map((g) => `
+        <p class="group-title" style="margin:6px 0 -6px 4px">${g.label}</p>
+        <div class="grid2">
+          ${EQUIPMENT.filter((e) => e.g === g.id).map((e) => `
+            <button class="toggle" data-act="toggle-eq" data-val="${e.id}" aria-pressed="${d.materiel.includes(e.id)}">
+              <span><b>${e.label}</b>${e.sub ? `<span>${e.sub}</span>` : ''}</span>
+              <span class="check">${d.materiel.includes(e.id) ? icon.check(14) : ''}</span>
+            </button>`).join('')}
+        </div>
+        ${g.id === 'libres' && (d.materiel.includes('halteres') || d.materiel.includes('kettlebell')) ? `
+        <div class="grid2">
+          ${d.materiel.includes('halteres') ? num('halteresMax', 'Haltères : charge max', d.halteresMax, 'kg', 1, 100) : ''}
+          ${d.materiel.includes('kettlebell') ? num('kettlebellMax', 'Kettlebell la plus lourde', d.kettlebellMax, 'kg', 2, 100) : ''}
+        </div>
+        <p class="small muted" style="margin-top:-6px">Facultatif : l\u2019app ne proposera jamais plus lourd.</p>` : ''}`).join('')}
       <p class="small muted">${d.materiel.length ? `${d.materiel.length} équipement${d.materiel.length > 1 ? 's' : ''} sélectionné${d.materiel.length > 1 ? 's' : ''}` : 'Aucun matériel : programme au poids du corps.'}</p>`
   },
   {

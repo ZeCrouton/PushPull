@@ -4,7 +4,7 @@ import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './s
 import { generate, weekInfo, forWeek, alternatives, swap, addPref, BLOCK_WEEKS } from './engine.js';
 import { hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
 import { EXERCISE } from './exercises.js';
-import { MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
+import { CARDIO, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
 import { esc, icon, plural, formatPresc, coach } from './ui.js';
 import { applyAccent, isHex, applyStyle, STYLES } from './theme.js';
@@ -344,8 +344,9 @@ function viewSession(id) {
     </div>
     <div class="card flat" style="gap:6px">
       <b>Échauffement · 8 min</b>
-      <span class="small muted">5 min de cardio léger, quelques mouvements articulaires, puis 2 séries légères du premier exercice.</span>
+      <span class="small muted">${esc(cardioWarmup())}</span>
     </div>
+    ${finisher() ? `<div class="card flat" style="gap:6px"><b>Finisher (facultatif) · 8 min</b><span class="small muted">${esc(finisher())}</span></div>` : ''}
     ${s.exercises.map((e, i) => {
       const ex = EXERCISE[e.id];
       const plan = prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload });
@@ -425,6 +426,23 @@ function barChart(weeks) {
         ${(weeks.length - 1 - i) % 2 === 0 ? `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(label(w, i))}</text>` : ''}`;
     }).join('')}
   </svg>`;
+}
+
+// Cardio disponible : échauffement et finisher adaptés au matériel.
+const CARDIO_NAME = { rameur: 'rameur', velo: 'vélo', elliptique: 'elliptique', tapis_course: 'tapis de course', corde_sauter: 'corde à sauter' };
+function cardioGear() {
+  return CARDIO.find((c) => state.profile.materiel.includes(c));
+}
+function cardioWarmup() {
+  const c = cardioGear();
+  const start = c === 'corde_sauter' ? '3 min de corde à sauter à rythme tranquille' : c ? `5 min de ${CARDIO_NAME[c]} à allure facile` : '5 min de marche rapide ou de jumping jacks légers';
+  return `${start}, quelques mouvements articulaires (épaules, hanches, genoux), puis les séries d'échauffement indiquées.`;
+}
+function finisher() {
+  const c = cardioGear();
+  if (state.profile.objectif !== 'seche' && state.profile.objectif !== 'forme') return '';
+  if (!c) return state.profile.objectif === 'seche' ? 'Circuit au poids du corps : 40 s de jumping jacks, 20 s de repos, 8 tours. À ton rythme.' : '';
+  return c === 'corde_sauter' ? 'Corde à sauter : 30 s rapide, 30 s de repos, 8 tours.' : `${CARDIO_NAME[c][0].toUpperCase() + CARDIO_NAME[c].slice(1)} : 30 s vite, 30 s lentement, 8 tours.`;
 }
 
 function viewProgress() {

@@ -13,6 +13,8 @@ export const DEFAULT_PROFILE = {
   jours: [0, 2, 4],
   duree: 60,
   materiel: [],
+  halteresMax: '',
+  kettlebellMax: '',
   presetMateriel: null,
   musclesMode: 'all',
   muscles: {},
