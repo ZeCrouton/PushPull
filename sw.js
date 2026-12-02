@@ -1,7 +1,7 @@
-// Fonctionnement hors ligne : l'app est mise en cache à la première visite.
-// Change VERSION à chaque mise en ligne pour que les téléphones récupèrent la nouvelle version.
+// Fonctionnement hors ligne : l'app est mise en cache, mais le réseau passe en premier
+// pour que chaque mise en ligne arrive tout de suite sur les téléphones.
 
-const VERSION = 'pushpull-v1.1.1';
+const VERSION = 'pushpull-v1.1.2';
 const SHELL = [
   './',
   './index.html',
@@ -23,7 +23,8 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' contourne le cache HTTP du navigateur : on stocke bien les nouveaux fichiers.
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -40,14 +41,22 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (url.origin !== location.origin && !isFont) return;
-  // Cache d'abord, réseau ensuite (et mise en cache des polices au passage).
+  // Fichiers de l'app : réseau d'abord (toujours la dernière version), cache si hors ligne.
+  if (!isFont) {
+    e.respondWith(
+      fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' })).then((res) => {
+        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+        return res;
+      }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
+    );
+    return;
+  }
+  // Polices : cache d'abord, elles ne changent pas.
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok || res.type === 'opaque') {
-        const copy = res.clone();
-        caches.open(VERSION).then((c) => c.put(req, copy));
-      }
+    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+      const copy = res.clone();
+      caches.open(VERSION).then((c) => c.put(req, copy));
       return res;
-    }).catch(() => (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
+    }))
   );
 });

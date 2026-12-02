@@ -1168,5 +1168,14 @@ window.addEventListener('hashchange', render);
 render();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  // Nouvelle version installée : on recharge une fois (sauf en pleine séance, elle se fera au prochain écran).
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    if (route().name === 'go') { window.addEventListener('hashchange', () => location.reload(), { once: true }); return; }
+    location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {});
 }
