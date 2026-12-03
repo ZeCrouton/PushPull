@@ -8,6 +8,7 @@ Web app de musculation qui génère un programme adapté à chaque utilisateur :
 - **Sans IA** : le programme sort d'un moteur de règles déterministe (même profil = même programme).
 - **Séance guidée** : saisie des charges et répétitions, suggestion de charge à partir de la dernière fois (double progression), minuteur de repos avec bip et vibration, écran maintenu allumé, pause et reprise.
 - **Progrès** : séries par semaine, courbe par exercice (charge max estimée), records, historique.
+- **Séances perso** : l'utilisateur peut créer sa séance du jour ou ses séances de la semaine en choisissant ses exercices (parmi ceux faisables avec son matériel). Avant validation, le coach donne son avis à titre informatif (durée, volume, équilibre, ordre, récupération, zones sensibles). Le programme généré reste disponible, on bascule de l'un à l'autre dans l'onglet Programme.
 - **Remplacements retenus** : un exercice remplacé l'est dans toutes les séances, même après un recalcul du programme.
 
 ## Lancer en local
@@ -36,6 +37,7 @@ Fichiers statiques : GitHub Pages (Settings → Pages → branche `main`, dossie
 | `js/main.js` | Navigation, écrans et actions |
 | `js/theme.js` | Couleur d'accent réglable (contrastes calculés automatiquement) |
 | `js/store.js` | Stockage local, export / import |
+| `js/custom.js` | Séances créées par l'utilisateur : catalogue d'exercices, construction, avis du coach |
 | `js/progress.js` | Dernières performances, suggestion de charge, records, volumes |
 
 ## Règles du moteur (résumé)

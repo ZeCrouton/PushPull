@@ -1,7 +1,7 @@
 // Fonctionnement hors ligne : l'app est mise en cache, mais le réseau passe en premier
 // pour que chaque mise en ligne arrive tout de suite sur les téléphones.
 
-const VERSION = 'pushpull-v1.5.0';
+const VERSION = 'pushpull-v1.6.0';
 const SHELL = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const SHELL = [
   './js/ui.js',
   './js/progress.js',
   './js/coach.js',
+  './js/custom.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',

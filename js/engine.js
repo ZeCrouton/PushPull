@@ -121,6 +121,11 @@ function weeklySets(ctx) {
   return out;
 }
 
+// Séries hebdomadaires conseillées par muscle (avant les limites de matériel).
+export function targetSets(profile) {
+  return weeklySets(context(profile));
+}
+
 // ---------- Construction ----------
 
 export function generate(profile) {

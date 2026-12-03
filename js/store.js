@@ -38,8 +38,8 @@ export function load() {
 
 export function save(state) {
   try {
-    const { profile, program, startDate, settings, log, onboarded, live } = state;
-    localStorage.setItem(KEY, JSON.stringify({ profile, program, startDate, settings, log, onboarded, live }));
+    const { profile, program, startDate, settings, log, onboarded, live, customDay, customWeek } = state;
+    localStorage.setItem(KEY, JSON.stringify({ profile, program, startDate, settings, log, onboarded, live, customDay, customWeek }));
     return true;
   } catch {
     return false;
@@ -58,14 +58,16 @@ export function fresh() {
     startDate: null,
     settings: { accent: '#E3171B', style: 'original', sound: true, vibrate: true },
     live: null,
+    customDay: null,
+    customWeek: null,
     log: [],
     onboarded: false
   };
 }
 
 export function exportData(state) {
-  const { profile, program, startDate, settings, log } = state;
-  return JSON.stringify({ app: 'PushPull', version: 1, exportedAt: new Date().toISOString(), profile, program, startDate, settings, log }, null, 2);
+  const { profile, program, startDate, settings, log, customDay, customWeek } = state;
+  return JSON.stringify({ app: 'PushPull', version: 1, exportedAt: new Date().toISOString(), profile, program, startDate, settings, log, customDay, customWeek }, null, 2);
 }
 
 export function parseImport(text) {

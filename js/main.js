@@ -9,6 +9,7 @@ import { STEPS, STEP, muscleLevel } from './steps.js';
 import { coachTips, tipOfDay, recommendedDays, frequencyAdvice } from './coach.js';
 import { esc, icon, plural, formatPresc, coach } from './ui.js';
 import { applyAccent, isHex, applyStyle, STYLES } from './theme.js';
+import { catalog, defaultSets, buildSession, buildProgram, review } from './custom.js';
 
 const app = document.getElementById('app');
 let state = load();
@@ -91,8 +92,43 @@ function currentWeek() {
   return weekInfo(state.startDate);
 }
 
+// Programme en vigueur : le programme perso de la semaine s'il est activé, sinon le programme généré.
+let progMemo = { key: null, value: null };
+function prog() {
+  const w = state.customWeek;
+  if (!w?.active || !w.sessions?.some((x) => x.items?.length)) return state.program;
+  const key = JSON.stringify([state.profile, w]);
+  if (progMemo.key !== key) {
+    const built = buildProgram(state.profile, w);
+    progMemo = { key, value: built.sessions.length ? built : state.program };
+  }
+  return progMemo.value;
+}
+
+// Séance du jour créée par l'utilisateur (valable aujourd'hui seulement).
+function dayCustom() {
+  const d = state.customDay;
+  if (!d || d.date !== todayISO() || !d.items?.length) return null;
+  return buildSession(state.profile, { ...d, day: weekdayIndex() }, 'j0');
+}
+
 function sessionById(id) {
-  return state.program?.sessions.find((s) => s.id === id);
+  if (id === 'j0') return dayCustom();
+  return prog()?.sessions.find((s) => s.id === id) || state.program?.sessions.find((s) => s.id === id);
+}
+
+// Consigne de la semaine du bloc. Séances perso : on garde les séries choisies par l'utilisateur.
+function planFor(base) {
+  const s = forWeek(base, currentWeek().week, prog().rir);
+  if (base.custom) s.exercises = base.exercises.map((e) => ({ ...e }));
+  return s;
+}
+
+// Plan stocké d'une séance perso, pour la modifier.
+function customPlan(id) {
+  if (id === 'j0') return state.customDay;
+  if (/^c\d+$/.test(id)) return state.customWeek?.sessions[Number(id.slice(1))];
+  return null;
 }
 
 // ---------- Gabarits communs ----------
@@ -205,10 +241,10 @@ function viewReady() {
 }
 
 function sessionForToday() {
-  const p = state.program;
+  const p = prog();
   const today = weekdayIndex();
   const doneToday = state.log.find((l) => l.date === todayISO());
-  const todays = p.sessions.find((s) => s.day === today);
+  const todays = dayCustom() || p.sessions.find((s) => s.day === today);
   // Prochaine séance à venir dans l'ordre de la semaine.
   const upcoming = [...p.sessions].sort((a, b) => ((a.day - today + 7) % 7) - ((b.day - today + 7) % 7));
   const next = upcoming.find((s) => s.day !== today) || upcoming[0];
@@ -219,7 +255,7 @@ function viewEmpty(tab) {
   return `
   <main class="screen with-nav">
     <h1 class="title">Aucune séance possible</h1>
-    ${warningsList(state.program.warnings)}
+    ${warningsList(prog().warnings)}
     <p class="lead">Avec ce matériel et ces zones sensibles, aucun exercice ne convient aux muscles choisis. Ajoute du matériel ou d\u2019autres muscles.</p>
     <a class="btn" href="#/profil">Modifier mon profil</a>
   </main>
@@ -227,17 +263,18 @@ function viewEmpty(tab) {
 }
 
 function viewHome() {
-  const p = state.program;
+  const p = prog();
   if (!p.sessions.length) return viewEmpty('accueil');
   const wk = currentWeek();
   const { todays, doneToday, next } = sessionForToday();
   const done = sessionsThisWeek();
   const doneDays = new Set(done.map((l) => weekdayIndex(new Date(l.date + 'T12:00'))));
   const trainDays = new Set(p.sessions.map((s) => s.day));
+  if (todays) trainDays.add(weekdayIndex());
   const today = weekdayIndex();
   const focus = todays && !doneToday ? todays : next;
   const isToday = focus === todays && !doneToday;
-  const s = forWeek(focus, wk.week, p.rir);
+  const s = planFor(focus);
   const name = state.profile.prenom ? `Salut ${esc(state.profile.prenom)}` : 'Salut';
   const streak = weekStreak();
   const later = [...p.sessions].filter((x) => x !== focus && ((x.day - today + 7) % 7) > 0).sort((a, b) => ((a.day - today + 7) % 7) - ((b.day - today + 7) % 7)).slice(0, 2);
@@ -276,6 +313,7 @@ function viewHome() {
       </div>
       ${isToday ? `<button class="btn" data-act="live-start" data-s="${focus.id}">${icon.play(18)} ${T('start')}</button><a class="btn ghost" href="#/seance/${focus.id}" style="min-height:44px">Voir le détail</a>` : `<a class="btn" href="#/seance/${focus.id}">Voir la séance</a>`}
     </div>
+    ${doneToday ? '' : `<a class="btn soft" href="#/creer/jour">${icon.edit(16)} ${dayCustom() ? 'Modifier ma séance du jour' : 'Créer ma propre séance du jour'}</a>`}
     <div class="grid3">
       <div class="stat"><b>${done.length}/${p.sessions.length}</b><span>cette semaine</span></div>
       <div class="stat"><b>${streak}</b><span>sem. d’affilée</span></div>
@@ -292,13 +330,27 @@ function viewHome() {
 }
 
 function viewProgram() {
-  const p = state.program;
+  const p = prog();
   if (!p.sessions.length) return viewEmpty('programme');
   const wk = currentWeek();
   const sorted = [...p.sessions].sort((a, b) => a.day - b.day);
+  const hasWeek = state.customWeek?.sessions?.some((x) => x.items?.length);
   return `
   <main class="screen with-nav">
     <div class="topbar"><h1 style="font-size:26px">Mon programme</h1></div>
+    ${hasWeek ? `<div class="segmented" role="group" aria-label="Programme utilisé">
+      <button data-act="program-mode" data-val="gen" aria-pressed="${!p.custom}">Généré par l’app</button>
+      <button data-act="program-mode" data-val="perso" aria-pressed="${!!p.custom}">Mon programme perso</button>
+    </div>` : ''}
+    <div class="card flat" style="gap:10px">
+      <b>Crée tes propres séances</b>
+      <span class="small muted">Choisis toi-même tes exercices parmi ceux possibles avec ton matériel. Le coach donne son avis avant que tu valides.</span>
+      <div class="grid2">
+        <a class="btn sm soft" href="#/creer/jour">${dayCustom() ? 'Ma séance du jour' : 'Séance du jour'}</a>
+        <a class="btn sm soft" href="#/creer/semaine">${hasWeek ? 'Modifier ma semaine' : 'Séances de la semaine'}</a>
+      </div>
+      ${hasWeek && p.custom ? '<button class="btn sm ghost" data-act="custom-week-delete-ask" style="color:var(--muted)">Supprimer mon programme perso</button>' : ''}
+    </div>
     <div class="card flat">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
         <b style="font-family:var(--head);font-size:20px">${esc(p.split)}</b>
@@ -310,6 +362,10 @@ function viewProgram() {
       <p class="small muted">Semaine ${wk.week} sur ${BLOCK_WEEKS}. ${wk.deload ? 'Semaine de récupération : volume réduit.' : `La semaine ${BLOCK_WEEKS} sert à récupérer avant le bloc suivant.`}</p>
     </div>
     ${warningsList(p.warnings)}
+    ${dayCustom() ? `<a class="card" href="#/seance/j0" style="text-decoration:none;color:inherit;gap:6px;border-color:var(--accent)">
+      <div style="display:flex;justify-content:space-between;gap:8px"><span class="kicker" style="font-size:12px">Aujourd’hui · créée par toi</span><span class="small muted">≈ ${dayCustom().minutes} min</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b style="font-family:var(--head);font-size:20px">${esc(dayCustom().name)}</b><br><span class="small muted">${esc(muscleNames(dayCustom().focus))}</span></span>${icon.next(18)}</div>
+    </a>` : ''}
     <div style="display:flex;flex-direction:column;gap:8px">
       ${sorted.map((s) => `
         <a class="card" href="#/seance/${s.id}" style="text-decoration:none;color:inherit;gap:6px">
@@ -323,7 +379,7 @@ function viewProgram() {
           </div>
         </a>`).join('')}
     </div>
-    <p class="group-title">Pourquoi ce programme</p>
+    <p class="group-title">${p.custom ? 'Ce que le coach en pense' : 'Pourquoi ce programme'}</p>
     ${reasonsList(p.reasons)}
     <p class="group-title">Les conseils du coach</p>
     ${tipsList(coachTips(state.profile, p))}
@@ -335,7 +391,7 @@ function viewSession(id) {
   const base = sessionById(id);
   if (!base) return viewMissing();
   const wk = currentWeek();
-  const s = forWeek(base, wk.week, state.program.rir);
+  const s = planFor(base);
   const doneToday = state.log.some((l) => l.date === todayISO() && l.session === id);
   return `
   <main class="screen">
@@ -345,11 +401,13 @@ function viewSession(id) {
       <span class="badge">${icon.clock(14)}&nbsp;≈ ${base.minutes} min</span>
     </div>
     <div style="display:flex;flex-direction:column;gap:6px">
-      <p class="kicker">${WEEKDAYS[base.day] || ''} · semaine ${wk.week}</p>
+      <p class="kicker">${id === 'j0' ? 'Aujourd’hui · créée par toi' : `${WEEKDAYS[base.day] || ''} · semaine ${wk.week}${base.custom ? ' · perso' : ''}`}</p>
       <h1 class="title">${esc(base.name)}</h1>
       <p class="small muted">${esc(muscleNames(base.focus))}</p>
     </div>
-    ${s.deload ? '<div class="notice"><span><b>Semaine de récupération :</b> moitié moins de séries, charges habituelles mais sans forcer.</span></div>' : ''}
+    ${base.custom ? `<a class="btn sm soft" style="align-self:flex-start" href="${id === 'j0' ? '#/creer/jour' : `#/creer/seance/${id.slice(1)}`}">${icon.edit(16)} Modifier mes exercices</a>` : ''}
+    ${s.deload && base.custom ? '<div class="notice"><span><b>Semaine de récupération :</b> le coach conseille de faire environ moitié moins de séries et de ne pas forcer.</span></div>' : ''}
+    ${s.deload && !base.custom ? '<div class="notice"><span><b>Semaine de récupération :</b> moitié moins de séries, charges habituelles mais sans forcer.</span></div>' : ''}
     <div class="card flat" style="gap:6px">
       <b>Effort : garde ${s.rir} répétition${s.rir > 1 ? 's' : ''} en réserve</b>
       <span class="small muted">Arrête chaque série quand tu sens qu’il te reste encore ${s.rir} répétition${s.rir > 1 ? 's' : ''} propre${s.rir > 1 ? 's' : ''}. Quand tu fais le haut de la fourchette sur toutes les séries, augmente la charge.</span>
@@ -531,7 +589,7 @@ function viewProgress() {
 function buildLive(sessionId) {
   const base = sessionById(sessionId);
   const wk = currentWeek();
-  const s = forWeek(base, wk.week, state.program.rir);
+  const s = planFor(base);
   return {
     sessionId,
     name: base.name,
@@ -730,7 +788,7 @@ function viewProfile() {
       ${(() => { const f = frequencyAdvice(p); return f.status === 'ok' ? '' : `<div class="row" style="cursor:default"><span class="lbl small" style="color:var(--warn-text)">${esc(f.text)}</span></div>`; })()}
       ${row('materiel', 'Matériel', gear)}
       <button class="row" data-act="prefs-open"><span class="lbl">Exercices remplacés</span><span class="val">${Object.keys(p.remplacements || {}).length || 'Aucun'}</span>${icon.next(16)}</button>
-      <div class="row"><span class="lbl">Découpage</span><span class="val">${esc(state.program?.split || '—')}</span></div>
+      <div class="row"><span class="lbl">Découpage</span><span class="val">${esc(prog()?.split || '—')}</span></div>
     </div>
     <p class="group-title">Santé</p>
     <div class="list">
@@ -801,6 +859,224 @@ function stylePreview(id) {
   return `<span class="preview" style="background:#0F1012;border:1px solid #2E3138"><img src="icons/icon-192.png" alt="" width="44" height="44" style="border-radius:10px"></span>`;
 }
 
+// ---------- Séances créées par l'utilisateur ----------
+
+const planOf = (session) => ({ name: session.name, day: session.day, items: session.exercises.map((e) => ({ id: e.id, sets: e.sets })) });
+
+function initBuilder(mode) {
+  if (ui.builder?.mode === mode) return;
+  if (mode === 'jour') {
+    const d = state.customDay?.date === todayISO() ? state.customDay : null;
+    ui.builder = { mode, cur: 0, sessions: [d ? clone({ name: d.name, day: weekdayIndex(), items: d.items }) : { name: 'Ma séance', day: weekdayIndex(), items: [] }] };
+  } else {
+    const w = state.customWeek?.sessions?.length ? clone(state.customWeek.sessions) : null;
+    const letters = (i) => `Séance ${String.fromCharCode(65 + i)}`;
+    ui.builder = { mode, cur: 0, sessions: w || [...(state.profile.jours || [0, 2, 4])].sort((a, b) => a - b).map((day, i) => ({ name: letters(i), day, items: [] })) };
+  }
+}
+
+const builtOf = (pl, i) => buildSession(state.profile, pl, `b${i}`);
+
+// Muscles travaillés ces 2 derniers jours (pour l'avis sur la séance du jour).
+function recentMuscles() {
+  const today = new Date(todayISO() + 'T12:00');
+  const out = new Set();
+  for (const l of state.log) {
+    const days = Math.round((today - new Date(l.date + 'T12:00')) / 864e5);
+    if (days < 1 || days > 2) continue;
+    if (l.exercises) l.exercises.forEach((e) => out.add(e.muscle));
+    else sessionById(l.session)?.focus.forEach((m) => out.add(m));
+  }
+  return [...out];
+}
+
+function builderItems(pl, i) {
+  const built = builtOf(pl, i);
+  const ctxCat = new Map(catalog(state.profile).map((e) => [e.id, e]));
+  return `
+    <div style="display:flex;flex-direction:column;gap:8px">
+      ${pl.items.map((it, j) => {
+        const ex = EXERCISE[it.id];
+        const c = ctxCat.get(it.id);
+        const e = built.exercises[j];
+        return `
+        <article class="ex" style="gap:8px">
+          <div class="ex-head">
+            <span class="ex-num">${j + 1}</span>
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+              <span class="ex-name">${esc(ex.name)}</span>
+              <div class="ex-meta">
+                <span class="badge accent">${esc(MUSCLE[ex.m].label)}</span>
+                <span class="badge">${ex.t === 'c' ? 'Polyarticulaire' : 'Isolation'}</span>
+                ${!c ? '<span class="badge" style="color:var(--warn-text)">matériel absent</span>' : c.zone ? '<span class="badge" style="color:var(--warn-text)">zone sensible</span>' : c.hard ? '<span class="badge" style="color:var(--warn-text)">technique</span>' : ''}
+              </div>
+            </div>
+            <button class="icon-btn" data-act="b-remove" data-j="${j}" aria-label="Retirer ${esc(ex.name)}" style="width:36px;height:36px;flex:none">${icon.trash(16)}</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button class="icon-btn" data-act="b-sets" data-j="${j}" data-dir="-1" aria-label="Une série de moins" style="width:40px;height:40px;font-size:20px" ${it.sets <= 1 ? 'disabled' : ''}>−</button>
+            <b style="min-width:58px;text-align:center;white-space:nowrap">${plural(it.sets, 'série')}</b>
+            <button class="icon-btn" data-act="b-sets" data-j="${j}" data-dir="1" aria-label="Une série de plus" style="width:40px;height:40px;font-size:20px" ${it.sets >= 8 ? 'disabled' : ''}>+</button>
+            <span class="small muted" style="flex:1;white-space:nowrap">${e ? `${e.min === e.max ? e.min : `${e.min}–${e.max}`}${e.unit === 'sec' ? ' s' : ' rép.'}` : ''}</span>
+            <button class="icon-btn" data-act="b-move" data-j="${j}" data-dir="-1" aria-label="Monter" style="width:40px;height:40px;transform:rotate(90deg)" ${j ? '' : 'disabled'}>${icon.back(16)}</button>
+            <button class="icon-btn" data-act="b-move" data-j="${j}" data-dir="1" aria-label="Descendre" style="width:40px;height:40px;transform:rotate(90deg)" ${j < pl.items.length - 1 ? '' : 'disabled'}>${icon.next(16)}</button>
+          </div>
+        </article>`;
+      }).join('')}
+    </div>
+    <button class="btn soft" data-act="b-pick-open">+ Ajouter un exercice</button>
+    ${pl.items.length ? `<p class="small muted" style="text-align:center">≈ ${built.minutes} min · ${plural(pl.items.length, 'exercice')} · ${plural(pl.items.reduce((t, x) => t + x.sets, 0), 'série')}</p>` : ''}`;
+}
+
+function viewBuilderSession(i) {
+  const B = ui.builder;
+  const pl = B.sessions[i];
+  if (!pl) return viewMissing();
+  B.cur = i;
+  const day = B.mode === 'jour';
+  const used = new Set(B.sessions.filter((x, k) => k !== i).map((x) => x.day));
+  const planned = day ? (() => { const p = prog(); return p.sessions.find((x) => x.day === weekdayIndex()) || null; })() : null;
+  return `
+  <main class="screen">
+    <div class="topbar">
+      <a class="icon-btn" href="${day ? '#/accueil' : '#/creer/semaine'}" aria-label="Retour">${icon.back(20)}</a>
+      <span class="grow"></span>
+      <span class="step-count">${day ? 'Séance du jour' : 'Ma semaine'}</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <p class="kicker">${day ? 'À toi de jouer' : `Séance ${i + 1} / ${B.sessions.length}`}</p>
+      <h1 class="title">${day ? 'Crée ta séance du jour' : 'Compose ta séance'}</h1>
+      <p class="lead">Choisis tes exercices parmi ceux possibles avec ton matériel.</p>
+    </div>
+    <div class="field">
+      <label class="small muted" for="f-bname">Nom de la séance</label>
+      <input id="f-bname" class="input" maxlength="40" value="${esc(pl.name)}" data-builder-name>
+    </div>
+    ${day ? '' : `<div class="field"><span class="small muted">Jour</span>
+      <div class="grid7">${WEEKDAYS.map((w, d) => `<button class="day" data-act="b-day" data-val="${d}" aria-pressed="${pl.day === d}" ${used.has(d) ? 'disabled style="opacity:.35"' : ''} aria-label="${w}${used.has(d) ? ', déjà pris' : ''}">${w.slice(0, 2)}</button>`).join('')}</div></div>`}
+    ${day && !pl.items.length && planned ? `<button class="btn sm ghost" data-act="b-from-planned" style="align-self:flex-start">Partir de la séance prévue (${esc(planned.name)})</button>` : ''}
+    ${builderItems(pl, i)}
+    <div class="grow"></div>
+    <div class="footer">
+      ${day
+        ? `<button class="btn" data-act="b-review" ${pl.items.length ? '' : 'disabled'}>Voir l’avis du coach ${icon.arrow(18)}</button>${state.customDay?.date === todayISO() ? '<button class="btn ghost" data-act="custom-day-delete">Revenir à la séance prévue</button>' : ''}`
+        : '<a class="btn" href="#/creer/semaine">Terminé</a>'}
+    </div>
+  </main>`;
+}
+
+function viewBuilderWeek() {
+  const B = ui.builder;
+  const order = B.sessions.map((pl, i) => ({ pl, i })).sort((a, b) => a.pl.day - b.pl.day);
+  const filled = B.sessions.filter((x) => x.items.length).length;
+  return `
+  <main class="screen">
+    <div class="topbar">
+      <a class="icon-btn" href="#/programme" aria-label="Retour">${icon.back(20)}</a>
+      <span class="grow"></span>
+      <span class="step-count">Ma semaine</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <p class="kicker">Programme perso</p>
+      <h1 class="title">Tes séances de la semaine</h1>
+      <p class="lead">Une séance par jour d’entraînement. Tu remplis, le coach commente.</p>
+    </div>
+    ${state.program?.sessions.length && !filled ? '<button class="btn sm ghost" data-act="b-from-program" style="align-self:flex-start">Partir de mon programme actuel</button>' : ''}
+    <div style="display:flex;flex-direction:column;gap:8px">
+      ${order.map(({ pl, i }) => {
+        const b = builtOf(pl, i);
+        return `
+        <div class="card" style="gap:6px">
+          <div style="display:flex;justify-content:space-between;gap:8px">
+            <span class="kicker" style="font-size:12px">${WEEKDAYS[pl.day]}</span>
+            <span class="small muted">${pl.items.length ? `≈ ${b.minutes} min · ${plural(pl.items.length, 'exercice')}` : 'vide'}</span>
+          </div>
+          <a href="#/creer/seance/${i}" style="text-decoration:none;color:inherit;display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span><b style="font-family:var(--head);font-size:20px">${esc(pl.name)}</b><br><span class="small muted">${pl.items.length ? esc(muscleNames(b.focus)) : 'Touche pour ajouter des exercices'}</span></span>
+            ${icon.next(18)}
+          </a>
+          ${B.sessions.length > 1 ? `<button class="btn sm ghost" data-act="b-del-session" data-i="${i}" style="align-self:flex-start;min-height:36px;color:var(--muted)">${icon.trash(14)} Retirer</button>` : ''}
+        </div>`;
+      }).join('')}
+    </div>
+    ${B.sessions.length < 7 ? '<button class="btn soft" data-act="b-add-session">+ Ajouter une séance</button>' : ''}
+    <div class="grow"></div>
+    <div class="footer">
+      <button class="btn" data-act="b-review" ${filled ? '' : 'disabled'}>Voir l’avis du coach ${icon.arrow(18)}</button>
+    </div>
+  </main>`;
+}
+
+function viewBuilderReview() {
+  const B = ui.builder;
+  const day = B.mode === 'jour';
+  const sessions = B.sessions.map(builtOf).filter((x) => x.exercises.length);
+  if (!sessions.length) return viewMissing();
+  const r = review(state.profile, sessions, { mode: B.mode, recent: day ? recentMuscles() : [] });
+  const minutes = Math.round(sessions.reduce((t, x) => t + x.minutes, 0) / sessions.length);
+  const sets = sessions.reduce((t, x) => t + x.exercises.reduce((a, e) => a + e.sets, 0), 0);
+  const block = (title, list, cls) => list.length ? `<p class="group-title">${title}</p>${list.map((x) => `<div class="notice ${cls}"><span><b>${esc(x.title)}</b><br>${esc(x.text)}</span></div>`).join('')}` : '';
+  return `
+  <main class="screen">
+    <div class="topbar">
+      <a class="icon-btn" href="${day ? '#/creer/jour' : '#/creer/semaine'}" aria-label="Retour">${icon.back(20)}</a>
+      <span class="grow"></span>
+      <span class="step-count">Avant validation</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <p class="kicker">L’avis du coach · à titre informatif</p>
+      <h1 class="title">${day ? esc(sessions[0].name) : 'Ta semaine'}</h1>
+    </div>
+    <div class="grid3">
+      ${day ? `<div class="stat"><b>${sessions[0].exercises.length}</b><span>exercices</span></div>` : `<div class="stat"><b>${sessions.length}</b><span>séances</span></div>`}
+      <div class="stat"><b>${minutes}'</b><span>${day ? 'durée' : 'par séance'}</span></div>
+      <div class="stat"><b>${sets}</b><span>séries${day ? '' : ' / sem.'}</span></div>
+    </div>
+    ${coach(r.verdict, r.warn.length ? 'smile' : 'wow')}
+    ${block('Points forts', r.good, 'ok')}
+    ${block('À surveiller', r.warn, 'warn')}
+    ${block('Idées pour l’affiner', r.info, '')}
+    <p class="small muted">Ces conseils sont indicatifs : tu restes libre de valider tel quel. Repères généraux d’entraînement, pas un avis médical.</p>
+    <div class="grow"></div>
+    <div class="footer">
+      <button class="btn" data-act="b-validate">${day ? 'Valider ma séance du jour' : 'Valider et utiliser ce programme'}</button>
+      <a class="btn ghost" href="${day ? '#/creer/jour' : '#/creer/semaine'}">Modifier</a>
+    </div>
+  </main>`;
+}
+
+function pickerSheet() {
+  const B = ui.builder;
+  const pl = B?.sessions[B.cur];
+  if (!pl) return '';
+  const list = catalog(state.profile);
+  const f = ui.pick?.m || 'all';
+  const q = (ui.pick?.q || '').toLowerCase();
+  const muscles = MUSCLES.filter((m) => list.some((e) => e.m === m.id));
+  const chosen = new Set(pl.items.map((x) => x.id));
+  const shown = list.filter((e) => f === 'all' || e.m === f);
+  return `
+  <div class="sheet-bg" data-act="sheet-close">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Ajouter un exercice" data-stop data-pick-sheet style="max-height:88dvh">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <h2 style="font-size:22px">Ajouter</h2>
+        <button class="btn sm" data-act="sheet-close">Terminé</button>
+      </div>
+      <p class="small muted">${list.length} exercices possibles avec ton matériel. Touche pour ajouter ou retirer.</p>
+      <input class="input" type="search" placeholder="Rechercher" aria-label="Rechercher un exercice" value="${esc(ui.pick?.q || '')}" data-pick-search style="height:44px;font-size:15px;flex:none">
+      <div class="chips" style="flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;flex:none">
+        <button class="chip" data-act="b-pick-filter" data-val="all" aria-pressed="${f === 'all'}" style="flex:none">Tous</button>
+        ${muscles.map((m) => `<button class="chip" data-act="b-pick-filter" data-val="${m.id}" aria-pressed="${f === m.id}" style="flex:none">${m.label}</button>`).join('')}
+      </div>
+      <div class="list">${shown.map((e) => `
+        <button class="row" data-act="b-pick" data-id="${e.id}" data-name="${esc(e.name.toLowerCase())}" aria-pressed="${chosen.has(e.id)}" ${q && !e.name.toLowerCase().includes(q) ? 'hidden' : ''}>
+          <span class="lbl">${esc(e.name)}<br><span class="small muted">${esc(MUSCLE[e.m].label)} · ${e.t === 'c' ? 'polyarticulaire' : 'isolation'}${e.zone ? ' · <span style="color:var(--warn-text)">zone sensible</span>' : e.hard ? ' · <span style="color:var(--warn-text)">technique</span>' : ''}</span></span>
+          <span style="width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;${chosen.has(e.id) ? 'background:var(--accent);color:var(--accent-ink)' : 'border:1.5px solid var(--line-2);color:var(--muted)'}">${chosen.has(e.id) ? icon.check(14) : '+'}</span>
+        </button>`).join('')}</div>
+    </div>
+  </div>`;
+}
+
 function viewMissing() {
   return `<main class="screen"><h1 class="title">Page introuvable</h1><a class="btn" href="#/accueil">Retour à l’accueil</a></main>`;
 }
@@ -854,6 +1130,7 @@ function sheetHtml() {
       </div>
     </div>`;
   }
+  if (sh.type === 'pick') return pickerSheet();
   if (sh.type === 'prefs') {
     const prefs = Object.entries(state.profile.remplacements || {});
     return `
@@ -875,7 +1152,10 @@ function sheetHtml() {
 function drawOverlay() {
   let layer = document.getElementById('overlay');
   if (!layer) { layer = document.createElement('div'); layer.id = 'overlay'; document.body.appendChild(layer); }
+  const y = layer.querySelector('.sheet')?.scrollTop || 0;
   layer.innerHTML = sheetHtml() + (ui.toast ? `<div class="toast" role="status">${esc(ui.toast)}</div>` : '');
+  const sheet = layer.querySelector('.sheet');
+  if (sheet && y) sheet.scrollTop = y;
 }
 
 // ---------- Navigation ----------
@@ -887,7 +1167,7 @@ function route() {
   return { name: parts[0] || '', arg: parts[1] };
 }
 
-function render() {
+function render(opts = {}) {
   const r = route();
   const ready = state.onboarded && state.program;
   let html;
@@ -924,8 +1204,19 @@ function render() {
     case 'bilan': html = viewSummary(); break;
     case 'profil': draft = null; html = viewProfile(); break;
     case 'reglages': html = viewSettings(); break;
+    case 'creer': {
+      const sub = r.arg;
+      const parts = location.hash.replace(/^#\/?/, '').split('/');
+      if (sub === 'jour') { initBuilder('jour'); html = viewBuilderSession(0); }
+      else if (sub === 'semaine') { initBuilder('semaine'); html = viewBuilderWeek(); }
+      else if (sub === 'seance') { initBuilder('semaine'); html = viewBuilderSession(Number(parts[2]) || 0); }
+      else if (sub === 'avis' && ui.builder) html = viewBuilderReview();
+      else { location.replace('#/programme'); return; }
+      break;
+    }
     default: location.replace(ready ? '#/accueil' : '#/bienvenue'); return;
   }
+  if (r.name !== 'creer') ui.builder = null;
   const key = location.hash;
   const sameScreen = key === lastRoute;
   const y = window.scrollY;
@@ -937,7 +1228,7 @@ function render() {
     if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
   }
   lastRoute = key;
-  drawOverlay();
+  if (opts.overlay !== false) drawOverlay();
   keepAwake(r.name === 'go');
 }
 
@@ -1041,12 +1332,96 @@ const actions = {
     go('#/profil');
     toast(before !== state.program.split ? `Programme réajusté : ${state.program.split}` : 'Programme réajusté');
   },
+  // ---- Séances créées par l'utilisateur ----
+  'b-pick-open': () => { ui.pick = { m: 'all', q: '' }; ui.sheet = { type: 'pick' }; drawOverlay(); },
+  'b-pick-filter': (el) => { ui.pick.m = el.dataset.val; drawOverlay(); const sh = document.querySelector('[data-pick-sheet]'); if (sh) sh.scrollTop = 0; },
+  'b-pick': (el) => {
+    const pl = ui.builder.sessions[ui.builder.cur];
+    const id = el.dataset.id;
+    const k = pl.items.findIndex((x) => x.id === id);
+    if (k === -1) pl.items.push({ id, sets: defaultSets(state.profile, id) }); else pl.items.splice(k, 1);
+    const on = k === -1;
+    el.setAttribute('aria-pressed', String(on));
+    const box = el.lastElementChild;
+    box.setAttribute('style', `width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;${on ? 'background:var(--accent);color:var(--accent-ink)' : 'border:1.5px solid var(--line-2);color:var(--muted)'}`);
+    box.innerHTML = on ? icon.check(14) : '+';
+    render({ overlay: false });
+  },
+  'b-sets': (el) => { const it = ui.builder.sessions[ui.builder.cur].items[Number(el.dataset.j)]; it.sets = Math.max(1, Math.min(8, it.sets + Number(el.dataset.dir))); render(); },
+  'b-move': (el) => {
+    const items = ui.builder.sessions[ui.builder.cur].items;
+    const j = Number(el.dataset.j), k = j + Number(el.dataset.dir);
+    if (k < 0 || k >= items.length) return;
+    [items[j], items[k]] = [items[k], items[j]];
+    render();
+  },
+  'b-remove': (el) => { ui.builder.sessions[ui.builder.cur].items.splice(Number(el.dataset.j), 1); render(); },
+  'b-day': (el) => { ui.builder.sessions[ui.builder.cur].day = Number(el.dataset.val); render(); },
+  'b-from-planned': () => {
+    const planned = prog().sessions.find((x) => x.day === weekdayIndex());
+    if (!planned) return;
+    const pl = ui.builder.sessions[0];
+    Object.assign(pl, { name: planned.name, items: planOf(planned).items });
+    render();
+  },
+  'b-from-program': () => { ui.builder.sessions = state.program.sessions.map(planOf); render(); toast('Ton programme est copié : modifie-le à ta guise'); },
+  'b-add-session': () => {
+    const B = ui.builder;
+    const used = new Set(B.sessions.map((x) => x.day));
+    const day = [0, 1, 2, 3, 4, 5, 6].find((d) => !used.has(d));
+    if (day === undefined) return;
+    B.sessions.push({ name: `Séance ${String.fromCharCode(65 + B.sessions.length)}`, day, items: [] });
+    go(`#/creer/seance/${B.sessions.length - 1}`);
+  },
+  'b-del-session': (el) => { ui.builder.sessions.splice(Number(el.dataset.i), 1); render(); },
+  'b-review': () => {
+    const B = ui.builder;
+    B.sessions.forEach((x) => { x.name = (x.name || '').trim() || (B.mode === 'jour' ? 'Ma séance' : 'Séance'); });
+    go('#/creer/avis');
+  },
+  'b-validate': () => {
+    const B = ui.builder;
+    if (B.mode === 'jour') {
+      const pl = B.sessions[0];
+      state.customDay = { date: todayISO(), name: pl.name, items: pl.items.map((x) => ({ id: x.id, sets: x.sets })) };
+      persist();
+      ui.builder = null;
+      go('#/seance/j0');
+      toast('Ta séance du jour est prête');
+    } else {
+      const sessions = B.sessions.filter((x) => x.items.length).sort((a, b) => a.day - b.day).map((x) => ({ name: x.name, day: x.day, items: x.items.map((i) => ({ id: i.id, sets: i.sets })) }));
+      state.customWeek = { active: true, createdAt: new Date().toISOString(), sessions };
+      persist();
+      ui.builder = null;
+      go('#/programme');
+      toast('Ton programme perso est en place');
+    }
+  },
+  'custom-day-delete': () => { state.customDay = null; ui.builder = null; persist(); go('#/accueil'); toast('Retour à la séance prévue'); },
+  'program-mode': (el) => {
+    if (!state.customWeek) return;
+    const perso = el.dataset.val === 'perso';
+    if (state.customWeek.active === perso) return;
+    state.customWeek.active = perso;
+    persist();
+    render();
+    toast(perso ? 'Programme perso activé' : 'Programme généré par l’app activé');
+  },
+  'custom-week-delete-ask': () => { ui.sheet = { type: 'confirm', title: 'Supprimer ton programme perso ?', text: 'Tu reviens au programme généré par l’app. Ton historique est conservé.', ok: 'Supprimer', act: 'custom-week-delete', danger: true }; drawOverlay(); },
+  'custom-week-delete': () => { state.customWeek = null; ui.sheet = null; persist(); render(); toast('Programme généré rétabli'); },
   'swap-open': (el) => { ui.sheet = { type: 'swap', s: el.dataset.s, live: !!el.dataset.live, i: Number(el.dataset.i) }; drawOverlay(); },
   'swap-pick': (el) => {
     const sh = ui.sheet;
     const newId = el.dataset.id;
     const item = sh.live ? state.live.items[sh.i] : sessionById(sh.s).exercises[sh.i];
-    state.profile.remplacements = addPref(state.profile.remplacements, item.id, newId);
+    // Séance perso : on remplace seulement dans cette séance, sans toucher au programme généré.
+    const plan = customPlan(sh.live ? state.live.sessionId : sh.s);
+    if (plan) {
+      const it = plan.items.find((x) => x.id === item.id);
+      if (it) it.id = newId;
+    } else {
+      state.profile.remplacements = addPref(state.profile.remplacements, item.id, newId);
+    }
     regenerate();
     if (sh.live) {
       const next = swap(state.profile, item, newId);
@@ -1055,7 +1430,7 @@ const actions = {
     }
     ui.sheet = null;
     render();
-    toast('Remplacé dans toutes tes séances');
+    toast(plan ? 'Exercice remplacé dans ta séance' : 'Remplacé dans toutes tes séances');
   },
   'prefs-open': () => { ui.sheet = { type: 'prefs' }; drawOverlay(); },
   'pref-reset': (el) => {
@@ -1346,6 +1721,11 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('input', (e) => {
   const el = e.target;
+  if (el.matches('[data-builder-name]') && ui.builder) ui.builder.sessions[ui.builder.cur].name = el.value;
+  if (el.matches('[data-pick-search]') && ui.pick) {
+    ui.pick.q = el.value.trim().toLowerCase();
+    document.querySelectorAll('[data-act="b-pick"]').forEach((b) => { b.hidden = !!ui.pick.q && !b.dataset.name.includes(ui.pick.q); });
+  }
   if (el.dataset.field && draft) {
     draft[el.dataset.field] = el.type === 'range' ? Number(el.value) : el.value.trim();
     if (el.dataset.field === 'duree') {
@@ -1395,7 +1775,7 @@ document.addEventListener('change', async (e) => {
   if (el.matches('[data-import-input]') && el.files?.[0]) {
     try {
       const data = parseImport(await el.files[0].text());
-      state = { ...state, profile: { ...DEFAULT_PROFILE, ...data.profile }, program: data.program, startDate: data.startDate, settings: { ...state.settings, ...data.settings }, log: data.log || [], onboarded: true };
+      state = { ...state, profile: { ...DEFAULT_PROFILE, ...data.profile }, program: data.program, startDate: data.startDate, settings: { ...state.settings, ...data.settings }, log: data.log || [], customDay: data.customDay || null, customWeek: data.customWeek || null, onboarded: true };
       if (!state.program) regenerate(); else persist();
       applyLook();
       go('#/accueil');
