@@ -1,7 +1,7 @@
 // Fonctionnement hors ligne : l'app est mise en cache, mais le réseau passe en premier
 // pour que chaque mise en ligne arrive tout de suite sur les téléphones.
 
-const VERSION = 'pushpull-v1.6.0';
+const VERSION = 'pushpull-v1.6.1';
 const SHELL = [
   './',
   './index.html',

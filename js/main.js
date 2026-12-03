@@ -1057,7 +1057,7 @@ function pickerSheet() {
   const shown = list.filter((e) => f === 'all' || e.m === f);
   return `
   <div class="sheet-bg" data-act="sheet-close">
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="Ajouter un exercice" data-stop data-pick-sheet style="max-height:88dvh">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Ajouter un exercice" data-stop data-pick-sheet style="max-height:88dvh;overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <h2 style="font-size:22px">Ajouter</h2>
         <button class="btn sm" data-act="sheet-close">Terminé</button>
@@ -1068,7 +1068,7 @@ function pickerSheet() {
         <button class="chip" data-act="b-pick-filter" data-val="all" aria-pressed="${f === 'all'}" style="flex:none">Tous</button>
         ${muscles.map((m) => `<button class="chip" data-act="b-pick-filter" data-val="${m.id}" aria-pressed="${f === m.id}" style="flex:none">${m.label}</button>`).join('')}
       </div>
-      <div class="list">${shown.map((e) => `
+      <div class="list scroll-list" data-pick-list>${shown.map((e) => `
         <button class="row" data-act="b-pick" data-id="${e.id}" data-name="${esc(e.name.toLowerCase())}" aria-pressed="${chosen.has(e.id)}" ${q && !e.name.toLowerCase().includes(q) ? 'hidden' : ''}>
           <span class="lbl">${esc(e.name)}<br><span class="small muted">${esc(MUSCLE[e.m].label)} · ${e.t === 'c' ? 'polyarticulaire' : 'isolation'}${e.zone ? ' · <span style="color:var(--warn-text)">zone sensible</span>' : e.hard ? ' · <span style="color:var(--warn-text)">technique</span>' : ''}</span></span>
           <span style="width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;${chosen.has(e.id) ? 'background:var(--accent);color:var(--accent-ink)' : 'border:1.5px solid var(--line-2);color:var(--muted)'}">${chosen.has(e.id) ? icon.check(14) : '+'}</span>
@@ -1153,9 +1153,12 @@ function drawOverlay() {
   let layer = document.getElementById('overlay');
   if (!layer) { layer = document.createElement('div'); layer.id = 'overlay'; document.body.appendChild(layer); }
   const y = layer.querySelector('.sheet')?.scrollTop || 0;
+  const ly = layer.querySelector('[data-pick-list]')?.scrollTop || 0;
   layer.innerHTML = sheetHtml() + (ui.toast ? `<div class="toast" role="status">${esc(ui.toast)}</div>` : '');
   const sheet = layer.querySelector('.sheet');
   if (sheet && y) sheet.scrollTop = y;
+  const pick = layer.querySelector('[data-pick-list]');
+  if (pick && ly) pick.scrollTop = ly;
 }
 
 // ---------- Navigation ----------
@@ -1334,7 +1337,7 @@ const actions = {
   },
   // ---- Séances créées par l'utilisateur ----
   'b-pick-open': () => { ui.pick = { m: 'all', q: '' }; ui.sheet = { type: 'pick' }; drawOverlay(); },
-  'b-pick-filter': (el) => { ui.pick.m = el.dataset.val; drawOverlay(); const sh = document.querySelector('[data-pick-sheet]'); if (sh) sh.scrollTop = 0; },
+  'b-pick-filter': (el) => { ui.pick.m = el.dataset.val; drawOverlay(); const sh = document.querySelector('[data-pick-list]'); if (sh) sh.scrollTop = 0; },
   'b-pick': (el) => {
     const pl = ui.builder.sessions[ui.builder.cur];
     const id = el.dataset.id;
