@@ -270,3 +270,27 @@ html[data-style="bd"] .week .b.today { background: #FFD23F; color: #111; }
 html[data-style="bd"] .week .b.done { background: var(--accent); color: var(--accent-ink); }
 html[data-style="boxe"] .week .b.today { border: 2px solid var(--accent); }
 html:is([data-style="bd"], [data-style="boxe"]) .live .footer .btn { font-size: 16px; padding: 0 8px; line-height: 1.1; }
+
+/* ---------- Design par défaut : parties bien distinctes ---------- */
+.sec-title { display: none; }
+html[data-style="original"] :is(.sec-title, .group-title) { display: flex; align-items: center; gap: 8px; margin: 8px 0 -8px; font-family: var(--head); font-size: 16px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); }
+html[data-style="original"] :is(.sec-title, .group-title)::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: var(--accent); flex: none; }
+html[data-style="original"] :is(.card, .card.flat, .stat, .list, .ex) { background: #1C1F24; border: 1px solid #3A3E47; }
+html[data-style="original"] .week:not(.d) { background: #1C1F24; border: 1px solid #3A3E47; border-radius: 18px; padding: 14px 10px; }
+html[data-style="original"] .week .b { background: #2A2E35; }
+html[data-style="original"] .week .b.done { background: var(--accent); }
+html[data-style="original"] .row { border-bottom-color: #3A3E47; }
+
+/* Séance du jour : le grand bloc à la couleur de l'app */
+html[data-style="original"] .card.hero { background: var(--accent); border-color: var(--accent); border-radius: 22px; color: var(--accent-ink); }
+html[data-style="original"] .card.hero :is(.kicker, .muted) { color: var(--accent-ink); }
+html[data-style="original"] .card.hero .btn { background: var(--accent-ink); color: var(--accent); }
+html[data-style="original"] .card.hero .btn.ghost { background: transparent; color: var(--accent-ink); }
+html[data-style="original"] .card.hero :focus-visible { outline-color: var(--accent-ink); }
+
+/* Coach en bleu, « À venir » en vert */
+html[data-style="original"] .card.coach-card { background: #172338; border-color: #3B5483; }
+html[data-style="original"] .coach-card .kicker { color: #8FB4FF; }
+html[data-style="original"] .coach-card .muted { color: #C3CBDA; }
+html[data-style="original"] .list.upcoming { background: #13231A; border-color: #2F6B44; }
+html[data-style="original"] .upcoming .row { border-bottom-color: #2F6B44; }

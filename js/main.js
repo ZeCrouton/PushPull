@@ -290,6 +290,7 @@ function viewHome() {
     ${coach(doneToday ? 'Bien joué pour aujourd’hui ! Repose-toi, le prochain épisode arrive vite.' : isToday ? `Salut${state.profile.prenom ? ' ' + state.profile.prenom : ''} ! Aujourd’hui : ${focus.name}. ${s.exercises.length} scènes, environ ${focus.minutes} min. On y va ?` : `Pas d’épisode aujourd’hui : récupère bien. Prochain épisode ${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][focus.day]} : ${focus.name}.`)}
     ${state.live ? `<a class="notice ok" href="#/go" style="text-decoration:none;flex-direction:row;align-items:center;justify-content:space-between"><span><b>Séance en cours :</b> ${esc(state.live.name)}</span><span class="btn sm light">Reprendre</span></a>` : ''}
     ${wk.deload ? '<div class="notice"><span><b>Semaine de récupération.</b> Moitié moins de séries, effort léger : c’est là que tu récupères et progresses.</span></div>' : ''}
+    <h2 class="sec-title">Ma semaine</h2>
     <div class="grid7 week" aria-label="Ta semaine">
       ${WEEKDAYS_SHORT.map((d, i) => {
         const cls = doneDays.has(i) ? 'done' : i === today ? 'today' : trainDays.has(i) ? 'train' : '';
@@ -298,7 +299,8 @@ function viewHome() {
       }).join('')}
     </div>
     ${doneToday ? `<div class="notice ok" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px"><span><b>Bien joué, séance faite aujourd’hui.</b> Récupère bien.</span><button class="btn sm soft" data-act="undo-ask" data-idx="${state.log.indexOf(doneToday)}">Annuler</button></div>` : ''}
-    <div class="card">
+    <h2 class="sec-title">Ma séance</h2>
+    <div class="card hero">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <span class="kicker" style="font-size:12px">${isToday ? T('today') : `${T('next')} · ${WEEKDAYS[focus.day]}`}</span>
         <span class="small muted">≈ ${focus.minutes} min</span>
@@ -314,13 +316,14 @@ function viewHome() {
       ${isToday ? `<button class="btn" data-act="live-start" data-s="${focus.id}">${icon.play(18)} ${T('start')}</button><a class="btn ghost" href="#/seance/${focus.id}" style="min-height:44px">Voir le détail</a>` : `<a class="btn" href="#/seance/${focus.id}">Voir la séance</a>`}
     </div>
     ${doneToday ? '' : `<a class="btn soft" href="#/creer/jour">${icon.edit(16)} ${dayCustom() ? 'Modifier ma séance du jour' : 'Créer ma propre séance du jour'}</a>`}
+    <h2 class="sec-title">Mes chiffres</h2>
     <div class="grid3">
       <div class="stat"><b>${done.length}/${p.sessions.length}</b><span>cette semaine</span></div>
       <div class="stat"><b>${streak}</b><span>sem. d’affilée</span></div>
       <div class="stat"><b>${state.log.length}</b><span>séances en tout</span></div>
     </div>
-    ${(() => { const t = tipOfDay(state.profile, p); return `<a class="card flat" href="#/programme" style="text-decoration:none;color:inherit;gap:6px"><span class="kicker" style="font-size:12px">Conseil du coach</span><b>${esc(t.title)}</b><span class="small muted">${esc(t.text)}</span></a>`; })()}
-    ${later.length ? `<p class="group-title">À venir</p><div class="list">${later.map((x) => `
+    ${(() => { const t = tipOfDay(state.profile, p); return `<h2 class="sec-title">Le coach</h2><a class="card flat coach-card" href="#/programme" style="text-decoration:none;color:inherit;gap:6px"><span class="kicker" style="font-size:12px">Conseil du coach</span><b>${esc(t.title)}</b><span class="small muted">${esc(t.text)}</span></a>`; })()}
+    ${later.length ? `<p class="group-title">À venir</p><div class="list upcoming">${later.map((x) => `
       <a class="row" href="#/seance/${x.id}">
         <span class="lbl"><b style="font-weight:600">${esc(x.name)}</b><br><span class="small muted">${WEEKDAYS[x.day]} · ${esc(muscleNames(x.focus.slice(0, 3)))}</span></span>
         ${icon.next(18)}
@@ -366,6 +369,7 @@ function viewProgram() {
       <div style="display:flex;justify-content:space-between;gap:8px"><span class="kicker" style="font-size:12px">Aujourd’hui · créée par toi</span><span class="small muted">≈ ${dayCustom().minutes} min</span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b style="font-family:var(--head);font-size:20px">${esc(dayCustom().name)}</b><br><span class="small muted">${esc(muscleNames(dayCustom().focus))}</span></span>${icon.next(18)}</div>
     </a>` : ''}
+    <h2 class="sec-title">Mes séances</h2>
     <div style="display:flex;flex-direction:column;gap:8px">
       ${sorted.map((s) => `
         <a class="card" href="#/seance/${s.id}" style="text-decoration:none;color:inherit;gap:6px">
@@ -558,6 +562,7 @@ function viewProgress() {
   return `
   <main class="screen with-nav">
     <div class="topbar"><h1 style="font-size:26px">Progrès</h1></div>
+    <h2 class="sec-title">Mes chiffres</h2>
     <div class="grid3">
       <div class="stat"><b>${state.log.length}</b><span>séances</span></div>
       <div class="stat"><b>${month}</b><span>ce mois-ci</span></div>
