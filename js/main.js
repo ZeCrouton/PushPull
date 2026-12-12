@@ -619,6 +619,24 @@ function liveItem(e, s) {
   };
 }
 
+// Remplace un exercice en cours sans perdre les séries déjà validées.
+function replaceLiveItem(i, newId, from) {
+  const L = state.live;
+  const item = L.items[i];
+  const done = item.log.filter((x) => x.done);
+  const left = item.log.length - done.length;
+  if (!left) return;
+  const next = swap(state.profile, item, newId);
+  const fresh = liveItem({ ...next, sets: left }, { deload: L.deload, rir: L.rir });
+  if (from) fresh.from = from;
+  if (!done.length) { L.items[i] = fresh; return; }
+  item.log = done;
+  item.sets = done.length;
+  L.items.splice(i + 1, 0, fresh);
+  L.idx = i + 1;
+  L.rest = null;
+}
+
 const warmupText = (w) => w.map((x) => `${fmtKg(x.kg)} kg × ${x.reps}`).join(', ');
 
 // Consigne lisible : « 3 × 8 rép. à 24 kg par haltère ».
@@ -851,7 +869,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.0</b>
+      <b>PushPull · version 1.7.1</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1099,7 +1117,12 @@ function sheetHtml() {
     <div class="sheet-bg" data-act="sheet-close">
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Remplacer l'exercice" data-stop>
         <h2 style="font-size:22px">Remplacer</h2>
-        <p class="small muted">${esc(EXERCISE[item.id].name)} · même muscle, compatible avec ton matériel et tes zones sensibles. Ton choix est retenu pour toutes tes séances, même si ton programme est recalculé.</p>
+        <p class="small muted">${esc(EXERCISE[item.id].name)} · même muscle, compatible avec ton matériel et tes zones sensibles.${sh.live ? '' : ' Ton choix est retenu pour toutes tes séances, même si ton programme est recalculé.'}</p>
+        ${sh.live ? `<div class="segmented" role="group" aria-label="Durée du remplacement">
+          <button data-act="swap-scope" data-val="today" aria-pressed="${!sh.always}">Juste aujourd’hui</button>
+          <button data-act="swap-scope" data-val="always" aria-pressed="${!!sh.always}">Toujours</button>
+        </div>
+        <p class="small muted">${sh.always ? 'Retenu pour tes prochaines séances aussi.' : 'Ton programme ne change pas.'} Les séries déjà validées sont conservées.</p>` : ''}
         ${alts.length ? `<div class="list">${alts.map((a) => `
           <button class="row" data-act="swap-pick" data-id="${a.id}">
             <span class="lbl">${esc(a.name)}<br><span class="small muted">${a.t === 'c' ? 'Polyarticulaire' : 'Isolation'}${a.eq.length ? ' · ' + a.eq.map((q) => q.split('|').map((g) => EQUIPMENT.find((x) => x.id === g)?.label.toLowerCase()).join(' ou ')).join(', ') : ' · sans matériel'}</span></span>
@@ -1207,6 +1230,7 @@ function render(opts = {}) {
     case 'progres': html = viewProgress(); break;
     case 'go':
       if (!state.live) { location.replace('#/accueil'); return; }
+      resumeLive();
       html = viewLive();
       break;
     case 'bilan': html = viewSummary(); break;
@@ -1418,27 +1442,32 @@ const actions = {
   'custom-week-delete-ask': () => { ui.sheet = { type: 'confirm', title: 'Supprimer ton programme perso ?', text: 'Tu reviens au programme généré par l’app. Ton historique est conservé.', ok: 'Supprimer', act: 'custom-week-delete', danger: true }; drawOverlay(); },
   'custom-week-delete': () => { state.customWeek = null; ui.sheet = null; persist(); render(); toast('Programme généré rétabli'); },
   'swap-open': (el) => { ui.sheet = { type: 'swap', s: el.dataset.s, live: !!el.dataset.live, i: Number(el.dataset.i) }; drawOverlay(); },
+  'swap-scope': (el) => { ui.sheet.always = el.dataset.val === 'always'; drawOverlay(); },
   'swap-pick': (el) => {
     const sh = ui.sheet;
     const newId = el.dataset.id;
     const item = sh.live ? state.live.items[sh.i] : sessionById(sh.s).exercises[sh.i];
     // Séance perso : on remplace seulement dans cette séance, sans toucher au programme généré.
     const plan = customPlan(sh.live ? state.live.sessionId : sh.s);
-    if (plan) {
-      const it = plan.items.find((x) => x.id === item.id);
-      if (it) it.id = newId;
-    } else {
-      state.profile.remplacements = addPref(state.profile.remplacements, item.id, newId);
+    const keep = !sh.live || !!sh.always;
+    // Après un « juste aujourd’hui », « toujours » doit viser l'exercice prévu au programme.
+    const planned = item.from || item.id;
+    if (keep) {
+      if (plan) {
+        const it = plan.items.find((x) => x.id === planned);
+        if (it) it.id = newId;
+      } else {
+        state.profile.remplacements = addPref(state.profile.remplacements, planned, newId);
+      }
+      regenerate();
     }
-    regenerate();
     if (sh.live) {
-      const next = swap(state.profile, item, newId);
-      state.live.items[sh.i] = liveItem({ ...next, sets: item.sets }, { deload: state.live.deload, rir: state.live.rir });
+      replaceLiveItem(sh.i, newId, keep ? null : planned);
       persist();
     }
     ui.sheet = null;
     render();
-    toast(plan ? 'Exercice remplacé dans ta séance' : 'Remplacé dans toutes tes séances');
+    toast(!keep ? 'Exercice remplacé pour aujourd’hui' : plan ? 'Exercice remplacé dans ta séance' : 'Remplacé dans toutes tes séances');
   },
   'prefs-open': () => { ui.sheet = { type: 'prefs' }; drawOverlay(); },
   'pref-reset': (el) => {
@@ -1568,8 +1597,13 @@ const actions = {
     if (route().name === 'bilan') go('#/accueil'); else render();
     toast('Séance supprimée');
   },
-  'live-pause': () => { ui.sheet = null; drawOverlay(); go('#/accueil'); },
-  'live-abandon': () => { state.live = null; ui.sheet = null; persist(); drawOverlay(); go('#/accueil'); toast('Séance abandonnée'); },
+  'live-pause': () => { state.live.pausedAt = Date.now(); persist(); ui.sheet = null; drawOverlay(); go('#/accueil'); },
+  'live-abandon': () => {
+    const n = state.live.items.reduce((t, it) => t + it.log.filter((x) => x.done).length, 0);
+    ui.sheet = { type: 'confirm', title: 'Abandonner la séance ?', text: n ? `${plural(n, 'série validée', 'séries validées')} ${n > 1 ? 'seront perdues' : 'sera perdue'}. Rien ne sera enregistré.` : 'Rien ne sera enregistré.', ok: 'Abandonner', act: 'live-abandon-confirm', danger: true };
+    drawOverlay();
+  },
+  'live-abandon-confirm': () => { state.live = null; ui.sheet = null; persist(); drawOverlay(); go('#/accueil'); toast('Séance abandonnée'); },
   'live-finish': () => {
     const pending = state.live.items.some((it) => it.log.some((x) => !x.done));
     if (pending) {
@@ -1667,10 +1701,21 @@ function beep() {
   });
 }
 
+// Reprise après une pause : le temps passé en pause ne compte ni dans la durée ni dans le repos.
+function resumeLive() {
+  const L = state.live;
+  if (!L?.pausedAt) return;
+  const paused = Date.now() - L.pausedAt;
+  L.startedAt += paused;
+  if (L.rest) L.rest.endsAt += paused;
+  delete L.pausedAt;
+  persist();
+}
+
 // Met à jour chronomètre et repos sans redessiner l'écran (la saisie garde le focus).
 function tick() {
   const L = state.live;
-  if (!L) return;
+  if (!L || L.pausedAt) return;
   const onLive = route().name === 'go';
   if (onLive) {
     const el = app.querySelector('[data-elapsed]');

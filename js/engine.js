@@ -187,9 +187,10 @@ export function generate(profile) {
       occurrence[m] = (occurrence[m] ?? -1) + 1;
       // Débutant : mêmes exercices d'une séance à l'autre pour apprendre et progresser.
       const r = ctx.level === 'debutant' || ctx.prudent ? 0 : occurrence[m];
-      const all = applyPrefs(candidates(m, ctx), p.remplacements).filter((e) => !used.has(e.id));
+      const pool = candidates(m, ctx);
+      const all = pool.filter((e) => !used.has(e.id));
       // Les variantes de dépannage ne servent que s'il n'y a rien de mieux.
-      const list = all.some((e) => !e.fb) ? all.filter((e) => !e.fb || Object.values(p.remplacements || {}).includes(e.id)) : all;
+      const list = all.some((e) => !e.fb) ? all.filter((e) => !e.fb) : all;
       if (!list.length) continue;
       const k = Math.min(list.length, sets <= 4 ? 1 : sets <= 8 ? 2 : 3, Math.ceil(sets / 2));
       const compounds = list.filter((e) => e.t === 'c');
@@ -208,9 +209,12 @@ export function generate(profile) {
       for (let j = 0; j < k; j++) {
         if (!(take(seq[j]) || take(isos) || take(compounds))) break;
       }
+      // Remplacements de l'utilisateur : le préféré prend exactement la place de l'original.
+      const chosen = withPrefs(picks, pool, used, p.remplacements);
       let rest = sets;
-      picks.forEach((ex, j) => {
-        const s2 = j === picks.length - 1 ? rest : Math.ceil(rest / (picks.length - j));
+      chosen.forEach((ex, j) => {
+        if (!ex) return;
+        const s2 = j === chosen.length - 1 ? rest : Math.ceil(rest / (chosen.length - j));
         rest -= s2;
         used.add(ex.id);
         items.push(prescription(ex, Math.min(5, s2), m, ctx));
@@ -242,22 +246,43 @@ export function generate(profile) {
 }
 
 // Remplacements choisis par l'utilisateur : l'exercice préféré prend la place de l'original,
-// tant qu'il reste faisable (matériel, zones sensibles, niveau).
+// quel que soit son type, tant qu'il reste faisable (matériel, zones sensibles, niveau).
 export function applyPrefs(list, prefs = {}) {
   if (!prefs || !Object.keys(prefs).length) return list;
   const ids = new Set(list.map((e) => e.id));
-  const resolve = (id) => {
-    let cur = id;
-    for (let k = 0; k < 6 && prefs[cur] && ids.has(prefs[cur]) && prefs[cur] !== cur; k++) cur = prefs[cur];
-    return cur;
-  };
   const out = [];
   const seen = new Set();
   for (const e of list) {
-    const id = resolve(e.id);
+    const id = preferred(e.id, ids, prefs);
     if (!seen.has(id)) { seen.add(id); out.push(EXERCISE[id]); }
   }
   return out;
+}
+
+function preferred(id, ids, prefs) {
+  let cur = id;
+  for (let k = 0; k < 6 && prefs[cur] && ids.has(prefs[cur]) && prefs[cur] !== cur; k++) cur = prefs[cur];
+  return cur;
+}
+
+// Substitue les préférences dans une sélection, sans doublon dans la séance.
+function withPrefs(picks, pool, used, prefs = {}) {
+  if (!prefs || !Object.keys(prefs).length) return picks;
+  const ids = new Set(pool.map((e) => e.id));
+  const taken = new Set(used);
+  const out = picks.map((e) => {
+    const id = preferred(e.id, ids, prefs);
+    if (taken.has(id)) return null;
+    taken.add(id);
+    return EXERCISE[id];
+  });
+  // Le préféré est déjà dans la séance : un autre exercice prend la place, jamais un exercice écarté.
+  return out.map((e) => {
+    if (e) return e;
+    const other = pool.find((x) => !taken.has(x.id) && preferred(x.id, ids, prefs) === x.id);
+    if (other) taken.add(other.id);
+    return other || null;
+  });
 }
 
 function rank(m, p) {

@@ -1,7 +1,9 @@
 // Fonctionnement hors ligne : l'app est mise en cache, mais le réseau passe en premier
 // pour que chaque mise en ligne arrive tout de suite sur les téléphones.
 
-const VERSION = 'pushpull-v1.7.0';
+const VERSION = 'pushpull-v1.7.1';
+const TIMEOUT = 3000; // au-delà, la copie locale prend le relais
+let slowUntil = 0; // réseau lent constaté : on sert le cache sans refaire attendre fichier par fichier
 const SHELL = [
   './',
   './index.html',
@@ -43,14 +45,23 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (url.origin !== location.origin && !isFont) return;
-  // Fichiers de l'app : réseau d'abord (toujours la dernière version), cache si hors ligne.
+  // Fichiers de l'app : réseau d'abord (toujours la dernière version), cache si hors ligne ou réseau trop lent.
   if (!isFont) {
-    e.respondWith(
-      fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' })).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
-        return res;
-      }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
-    );
+    const network = fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' })).then(async (res) => {
+      if (res.ok) await (await caches.open(VERSION)).put(req, res.clone());
+      return res;
+    });
+    // La réponse tardive met quand même le cache à jour.
+    e.waitUntil(network.catch(() => {}));
+    e.respondWith(caches.match(req, { ignoreSearch: true })
+      .then((hit) => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined))
+      .then((cached) => {
+        if (!cached) return network; // première visite : on attend le réseau
+        if (Date.now() < slowUntil) return cached;
+        let timer;
+        const late = new Promise((done) => { timer = setTimeout(() => { slowUntil = Date.now() + 15000; done(cached); }, TIMEOUT); });
+        return Promise.race([network.catch(() => cached), late]).finally(() => clearTimeout(timer));
+      }));
     return;
   }
   // Polices : cache d'abord, elles ne changent pas.
