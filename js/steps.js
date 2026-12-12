@@ -120,7 +120,7 @@ export const STEPS = [
       <button class="toggle" data-act="multi-bench" aria-pressed="${!!d.bancMulti}" style="min-height:64px">
         <span style="display:flex;align-items:center;gap:12px">
           <svg width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--accent-text)"><path d="M6 30h22M12 30l4-10h12M28 20v10M30 6v26M24 8h12M8 26h4"/></svg>
-          <span><b style="font-size:15px">Banc multifonction</b><span>Banc avec modules (poulie, leg curl, butterfly…)</span></span>
+          <span><b style="font-size:0.9375rem">Banc multifonction</b><span>Banc avec modules (poulie, leg curl, butterfly…)</span></span>
         </span>
         <span class="check">${d.bancMulti ? icon.check(14) : ''}</span>
       </button>
@@ -200,7 +200,7 @@ export const STEPS = [
     render: (d) => `
       ${HEALTH_QUESTIONS.map((q, i) => `
         <div class="card flat" style="gap:10px">
-          <p style="font-size:15px">${esc(q)}</p>
+          <p style="font-size:0.9375rem">${esc(q)}</p>
           <div class="segmented" role="group" aria-label="Réponse">
             <button data-act="health" data-i="${i}" data-val="0" aria-pressed="${d.sante[i] === false}">Non</button>
             <button data-act="health" data-i="${i}" data-val="1" aria-pressed="${d.sante[i] === true}">Oui</button>

@@ -141,12 +141,12 @@ const tabbar = (active) => `
 
 const reasonsList = (reasons) => `
   <div class="card flat" style="gap:0;padding:6px 14px">
-    ${reasons.map((r) => `<div class="reason"><span class="dot"></span><span style="font-size:14px"><b style="font-weight:600">${esc(r.title)}</b><br><span class="muted">${esc(r.detail)}</span></span></div>`).join('')}
+    ${reasons.map((r) => `<div class="reason"><span class="dot"></span><span style="font-size:0.875rem"><b style="font-weight:600">${esc(r.title)}</b><br><span class="muted">${esc(r.detail)}</span></span></div>`).join('')}
   </div>`;
 
 const tipsList = (tips) => `
   <div class="card flat" style="gap:0;padding:6px 14px">
-    ${tips.map((t) => `<div class="reason"><span class="dot"></span><span style="font-size:14px"><b style="font-weight:600">${esc(t.title)}</b><br><span class="muted">${esc(t.text)}</span></span></div>`).join('')}
+    ${tips.map((t) => `<div class="reason"><span class="dot"></span><span style="font-size:0.875rem"><b style="font-weight:600">${esc(t.title)}</b><br><span class="muted">${esc(t.text)}</span></span></div>`).join('')}
   </div>
   <p class="small muted">Repères généraux d’entraînement, pas un avis médical ni diététique.</p>`;
 
@@ -159,10 +159,10 @@ const muscleNames = (ids) => ids.map((m) => MUSCLE[m]?.label).filter(Boolean).jo
 function viewWelcome() {
   return `
   <main class="screen" style="justify-content:center;gap:28px">
-    <img class="welcome-logo" src="icons/icon-512.png" alt="Logo PushPull" width="112" height="112">
+    <img class="welcome-logo" src="icons/logo-336.jpg" alt="Logo PushPull" width="112" height="112">
     <div style="display:flex;flex-direction:column;gap:10px">
-      <h1 style="font-size:40px">PushPull</h1>
-      <p class="lead" style="font-size:17px">Ton programme de musculation, taillé pour toi.</p>
+      <h1 style="font-size:2.5rem">PushPull</h1>
+      <p class="lead" style="font-size:1.0625rem">Ton programme de musculation, taillé pour toi.</p>
     </div>
     <ul class="bullets">
       <li>${icon.bolt(20)}<span>Un programme construit selon ton profil, ton temps et ton matériel.</span></li>
@@ -222,7 +222,7 @@ function viewReady() {
   <main class="screen">
     <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px">
       <p class="kicker">Étape ${STEPS.length} / ${STEPS.length} · terminé</p>
-      <h1 class="title" style="font-size:30px">Ton programme est prêt</h1>
+      <h1 class="title" style="font-size:1.875rem">Ton programme est prêt</h1>
       <p class="lead">Construit à partir de tes réponses. Voici pourquoi.</p>
     </div>
     ${programStats(p)}
@@ -283,9 +283,9 @@ function viewHome() {
     <div class="topbar" style="justify-content:space-between">
       <div style="display:flex;flex-direction:column;gap:2px">
         <span class="small muted">Semaine ${wk.week} sur ${BLOCK_WEEKS} · bloc ${wk.block}</span>
-        <h1 style="font-size:24px">${name}</h1>
+        <h1 style="font-size:1.5rem">${name}</h1>
       </div>
-      ${streak ? `<span class="badge accent" style="height:34px;padding:0 12px;gap:6px">${icon.flame(16)} ${plural(streak, 'semaine')}</span>` : ''}
+      ${streak ? `<span class="badge accent" style="min-height:34px;padding:0 12px;gap:6px">${icon.flame(16)} ${plural(streak, 'semaine')}</span>` : ''}
     </div>
     ${coach(doneToday ? 'Bien joué pour aujourd’hui ! Repose-toi, le prochain épisode arrive vite.' : isToday ? `Salut${state.profile.prenom ? ' ' + state.profile.prenom : ''} ! Aujourd’hui : ${focus.name}. ${s.exercises.length} scènes, environ ${focus.minutes} min. On y va ?` : `Pas d’épisode aujourd’hui : récupère bien. Prochain épisode ${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][focus.day]} : ${focus.name}.`)}
     ${state.live ? `<a class="notice ok" href="#/go" style="text-decoration:none;flex-direction:row;align-items:center;justify-content:space-between"><span><b>Séance en cours :</b> ${esc(state.live.name)}</span><span class="btn sm light">Reprendre</span></a>` : ''}
@@ -302,14 +302,14 @@ function viewHome() {
     <h2 class="sec-title">Ma séance</h2>
     <div class="card hero">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="kicker" style="font-size:12px">${isToday ? T('today') : `${T('next')} · ${WEEKDAYS[focus.day]}`}</span>
+        <span class="kicker" style="font-size:0.75rem">${isToday ? T('today') : `${T('next')} · ${WEEKDAYS[focus.day]}`}</span>
         <span class="small muted">≈ ${focus.minutes} min</span>
       </div>
       <div>
-        <h2 style="font-size:32px">${esc(focus.name)}</h2>
+        <h2 style="font-size:2rem">${esc(focus.name)}</h2>
         <p class="small muted" style="margin-top:6px">${esc(muscleNames(focus.focus.filter((m) => m !== 'abdos' && m !== 'lombaires').slice(0, 4)))}</p>
       </div>
-      <div style="display:flex;flex-direction:column;gap:6px;font-size:14px">
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:0.875rem">
         ${s.exercises.slice(0, 3).map((e) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(EXERCISE[e.id].name)}</span><span class="muted" style="white-space:nowrap">${esc(planLine(e, prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload })).replace(' par haltère', ''))}</span></div>`).join('')}
         ${s.exercises.length > 3 ? `<span class="muted">+ ${plural(s.exercises.length - 3, 'exercice')}</span>` : ''}
       </div>
@@ -322,7 +322,7 @@ function viewHome() {
       <div class="stat"><b>${streak}</b><span>sem. d’affilée</span></div>
       <div class="stat"><b>${state.log.length}</b><span>séances en tout</span></div>
     </div>
-    ${(() => { const t = tipOfDay(state.profile, p); return `<h2 class="sec-title">Le coach</h2><a class="card flat coach-card" href="#/programme" style="text-decoration:none;color:inherit;gap:6px"><span class="kicker" style="font-size:12px">Conseil du coach</span><b>${esc(t.title)}</b><span class="small muted">${esc(t.text)}</span></a>`; })()}
+    ${(() => { const t = tipOfDay(state.profile, p); return `<h2 class="sec-title">Le coach</h2><a class="card flat coach-card" href="#/programme" style="text-decoration:none;color:inherit;gap:6px"><span class="kicker" style="font-size:0.75rem">Conseil du coach</span><b>${esc(t.title)}</b><span class="small muted">${esc(t.text)}</span></a>`; })()}
     ${later.length ? `<p class="group-title">À venir</p><div class="list upcoming">${later.map((x) => `
       <a class="row" href="#/seance/${x.id}">
         <span class="lbl"><b style="font-weight:600">${esc(x.name)}</b><br><span class="small muted">${WEEKDAYS[x.day]} · ${esc(muscleNames(x.focus.slice(0, 3)))}</span></span>
@@ -340,7 +340,7 @@ function viewProgram() {
   const hasWeek = state.customWeek?.sessions?.some((x) => x.items?.length);
   return `
   <main class="screen with-nav">
-    <div class="topbar"><h1 style="font-size:26px">Mon programme</h1></div>
+    <div class="topbar"><h1 style="font-size:1.625rem">Mon programme</h1></div>
     ${hasWeek ? `<div class="segmented" role="group" aria-label="Programme utilisé">
       <button data-act="program-mode" data-val="gen" aria-pressed="${!p.custom}">Généré par l’app</button>
       <button data-act="program-mode" data-val="perso" aria-pressed="${!!p.custom}">Mon programme perso</button>
@@ -356,7 +356,7 @@ function viewProgram() {
     </div>
     <div class="card flat">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
-        <b style="font-family:var(--head);font-size:20px">${esc(p.split)}</b>
+        <b style="font-family:var(--head);font-size:1.25rem">${esc(p.split)}</b>
         <span class="small muted">Bloc ${wk.block}</span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(${BLOCK_WEEKS},minmax(0,1fr));gap:4px" aria-label="Semaine ${wk.week} sur ${BLOCK_WEEKS}">
@@ -366,19 +366,19 @@ function viewProgram() {
     </div>
     ${warningsList(p.warnings)}
     ${dayCustom() ? `<a class="card" href="#/seance/j0" style="text-decoration:none;color:inherit;gap:6px;border-color:var(--accent)">
-      <div style="display:flex;justify-content:space-between;gap:8px"><span class="kicker" style="font-size:12px">Aujourd’hui · créée par toi</span><span class="small muted">≈ ${dayCustom().minutes} min</span></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b style="font-family:var(--head);font-size:20px">${esc(dayCustom().name)}</b><br><span class="small muted">${esc(muscleNames(dayCustom().focus))}</span></span>${icon.next(18)}</div>
+      <div style="display:flex;justify-content:space-between;gap:8px"><span class="kicker" style="font-size:0.75rem">Aujourd’hui · créée par toi</span><span class="small muted">≈ ${dayCustom().minutes} min</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b style="font-family:var(--head);font-size:1.25rem">${esc(dayCustom().name)}</b><br><span class="small muted">${esc(muscleNames(dayCustom().focus))}</span></span>${icon.next(18)}</div>
     </a>` : ''}
     <h2 class="sec-title">Mes séances</h2>
     <div style="display:flex;flex-direction:column;gap:8px">
       ${sorted.map((s) => `
         <a class="card" href="#/seance/${s.id}" style="text-decoration:none;color:inherit;gap:6px">
           <div style="display:flex;justify-content:space-between;gap:8px">
-            <span class="kicker" style="font-size:12px">${WEEKDAYS[s.day] || ''}</span>
+            <span class="kicker" style="font-size:0.75rem">${WEEKDAYS[s.day] || ''}</span>
             <span class="small muted">≈ ${s.minutes} min · ${plural(s.exercises.length, 'exercice')}</span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <span><b style="font-family:var(--head);font-size:20px">${esc(s.name)}</b><br><span class="small muted">${esc(muscleNames(s.focus))}</span></span>
+            <span><b style="font-family:var(--head);font-size:1.25rem">${esc(s.name)}</b><br><span class="small muted">${esc(muscleNames(s.focus))}</span></span>
             ${icon.next(18)}
           </div>
         </a>`).join('')}
@@ -470,13 +470,13 @@ function lineChart(points, { unit, loaded }) {
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
   const suffix = loaded ? ' kg' : unit === 'sec' ? ' s' : ' rép.';
   return `
-  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Évolution sur ${points.length} séances, de ${fmt(vals[0])} à ${fmt(vals[vals.length - 1])}${suffix}">
+  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="group" aria-label="Évolution sur ${points.length} séances, de ${fmt(vals[0])} à ${fmt(vals[vals.length - 1])}${suffix}">
     ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${fmt(t)}</text>`).join('')}
     <text x="${L}" y="${H - 6}" font-size="10" fill="var(--muted)">${esc(date(points[0].date))}</text>
     ${points.length > 1 ? `<text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="10" fill="var(--muted)">${esc(date(points[points.length - 1].date))}</text>` : ''}
     <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
     ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.value)}" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
-      <circle cx="${x(i)}" cy="${y(p.value)}" r="16" fill="transparent" style="cursor:pointer" data-act="readout" data-text="${esc(date(p.date))} : ${fmt(p.value)}${suffix}"><title>${esc(date(p.date))} : ${fmt(p.value)}${suffix}</title></circle>`).join('')}
+      <circle cx="${x(i)}" cy="${y(p.value)}" r="16" fill="transparent" style="cursor:pointer" data-act="readout" tabindex="0" role="button" aria-label="${esc(date(p.date))} : ${fmt(p.value)}${suffix}" data-text="${esc(date(p.date))} : ${fmt(p.value)}${suffix}"><title>${esc(date(p.date))} : ${fmt(p.value)}${suffix}</title></circle>`).join('')}
   </svg>`;
 }
 
@@ -487,7 +487,7 @@ function barChart(weeks) {
   const bw = Math.min(28, slot - 8);
   const label = (w, i) => (i === weeks.length - 1 ? 'Cette sem.' : w.from.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }));
   return `
-  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Séries réalisées par semaine sur ${weeks.length} semaines">
+  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="group" aria-label="Séries réalisées par semaine sur ${weeks.length} semaines">
     <line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--line)"/>
     ${weeks.map((w, i) => {
       const h = w.sets ? Math.max(4, (w.sets / max) * (H - T - B)) : 0;
@@ -496,7 +496,7 @@ function barChart(weeks) {
       const last = i === weeks.length - 1;
       return `${h ? `<path d="M${cx - bw / 2},${H - B} V${top + 4} Q${cx - bw / 2},${top} ${cx - bw / 2 + 4},${top} H${cx + bw / 2 - 4} Q${cx + bw / 2},${top} ${cx + bw / 2},${top + 4} V${H - B} Z" fill="var(--accent)" opacity="${last ? 1 : 0.55}"/>` : ''}
         ${last && w.sets ? `<text x="${cx}" y="${top - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">${w.sets}</text>` : ''}
-        <rect x="${cx - slot / 2}" y="${T}" width="${slot}" height="${H - T - B}" fill="transparent" style="cursor:pointer" data-act="readout" data-text="Semaine du ${esc(w.from.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))} : ${w.sets} séries, ${w.sessions} séance${w.sessions > 1 ? 's' : ''}"><title>${w.sets} séries</title></rect>
+        <rect x="${cx - slot / 2}" y="${T}" width="${slot}" height="${H - T - B}" fill="transparent" style="cursor:pointer" data-act="readout" tabindex="0" role="button" aria-label="Semaine du ${esc(w.from.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))} : ${w.sets} séries" data-text="Semaine du ${esc(w.from.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))} : ${w.sets} séries, ${w.sessions} séance${w.sessions > 1 ? 's' : ''}"><title>${w.sets} séries</title></rect>
         ${(weeks.length - 1 - i) % 2 === 0 ? `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(label(w, i))}</text>` : ''}`;
     }).join('')}
   </svg>`;
@@ -544,7 +544,7 @@ function viewProgress() {
     <p class="group-title">Courbe par exercice</p>
     <div class="card flat">
       <label class="sr" for="f-chart">Exercice</label>
-      <select id="f-chart" class="input" data-chart-select style="font-size:15px">
+      <select id="f-chart" class="input" data-chart-select style="font-size:0.9375rem">
         ${records.map((r) => `<option value="${r.id}" ${r.id === selected ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
       </select>
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
@@ -561,7 +561,7 @@ function viewProgress() {
   }
   return `
   <main class="screen with-nav">
-    <div class="topbar"><h1 style="font-size:26px">Progrès</h1></div>
+    <div class="topbar"><h1 style="font-size:1.625rem">Progrès</h1></div>
     <h2 class="sec-title">Mes chiffres</h2>
     <div class="grid3">
       <div class="stat"><b>${state.log.length}</b><span>séances</span></div>
@@ -710,12 +710,12 @@ function liveWork(L) {
     ${liveTopbar(L)}
     <div style="display:flex;flex-direction:column;gap:6px">
       <p class="kicker">${esc(L.name)} · ${T('unit')} ${L.idx + 1} / ${L.items.length}</p>
-      <h1 class="title" style="font-size:26px">${esc(ex.name)}</h1>
+      <h1 class="title" style="font-size:1.625rem">${esc(ex.name)}</h1>
     </div>
     ${set ? `
     <div class="card flat set-card">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-        <b style="font-family:var(--head);font-size:20px">${T('set')} ${j + 1} sur ${item.log.length}</b>
+        <b style="font-family:var(--head);font-size:1.25rem">${T('set')} ${j + 1} sur ${item.log.length}</b>
         <span class="small muted">fourchette ${range}</span>
       </div>
       ${loaded ? stepper('kg', 'load-step', perDumbbell(ex) ? 'kg par haltère' : 'kg', set.kg.replace('.', ','), `Diminuer la charge de ${fmtKg(item.plan.step)} kg`, `Augmenter la charge de ${fmtKg(item.plan.step)} kg`) : ''}
@@ -764,8 +764,8 @@ function liveRest(L) {
     ${nextItem && j >= 0 ? `
     <div class="card flat" style="gap:4px;text-align:center">
       <span class="small muted">Ensuite · ${T('set').toLowerCase()} ${j + 1} sur ${nextItem.log.length}</span>
-      <b style="font-size:16px">${esc(EXERCISE[nextItem.id].name)}</b>
-      <b style="font-family:var(--head);font-size:28px">${esc(setLabel(nextItem, nextItem.log[j]))}</b>
+      <b style="font-size:1rem">${esc(EXERCISE[nextItem.id].name)}</b>
+      <b style="font-family:var(--head);font-size:1.75rem">${esc(setLabel(nextItem, nextItem.log[j]))}</b>
     </div>` : ''}
     ${last >= 0 ? `
     <div class="list"><button class="row" data-act="rest-fix">
@@ -800,7 +800,7 @@ function viewSummary() {
     <div style="display:flex;flex-direction:column;gap:8px;padding-top:12px">
       <p class="kicker">${T('doneKicker')}</p>
       <h1 class="title" style="font-size:${styleId() === 'original' ? 32 : 52}px">${esc(T('doneTitle')(state.profile.prenom))}</h1>
-      ${styleId() === 'boxe' ? `<p style="font-family:var(--head);font-size:24px;text-transform:uppercase;letter-spacing:.06em">${ui.summary?.complete ? 'Par K.-O.' : 'Aux points'}</p>` : ''}
+      ${styleId() === 'boxe' ? `<p style="font-family:var(--head);font-size:1.5rem;text-transform:uppercase;letter-spacing:.06em">${ui.summary?.complete ? 'Par K.-O.' : 'Aux points'}</p>` : ''}
       <p class="lead">${esc(entry.name)} · ${esc(new Date(entry.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
     </div>
     <div class="grid3">
@@ -817,7 +817,7 @@ function viewSummary() {
     <div class="footer">
       <a class="btn" href="#/accueil">${T('back')}</a>
       <a class="btn ghost" href="#/progres">Voir mes progrès</a>
-      <button class="btn ghost" data-act="undo-ask" data-idx="${state.log.indexOf(entry)}" style="min-height:40px;font-size:14px;color:var(--muted)">Annuler l’enregistrement de cette séance</button>
+      <button class="btn ghost" data-act="undo-ask" data-idx="${state.log.indexOf(entry)}" style="font-size:0.875rem;color:var(--muted)">Annuler l’enregistrement de cette séance</button>
     </div>
   </main>`;
 }
@@ -835,7 +835,7 @@ function viewProfile() {
   return `
   <main class="screen with-nav">
     <div class="topbar" style="justify-content:space-between">
-      <h1 style="font-size:26px">Mon profil</h1>
+      <h1 style="font-size:1.625rem">Mon profil</h1>
       <a class="icon-btn" href="#/reglages" aria-label="Réglages">${icon.gear(20)}</a>
     </div>
     <p class="group-title">Moi</p>
@@ -878,24 +878,24 @@ function viewSettings() {
   <main class="screen">
     <div class="topbar">
       <a class="icon-btn" href="#/profil" aria-label="Retour">${icon.back(20)}</a>
-      <h1 style="font-size:24px">Réglages</h1>
+      <h1 style="font-size:1.5rem">Réglages</h1>
     </div>
     <p class="group-title">Style de l’app</p>
     <div style="display:flex;flex-direction:column;gap:8px" role="group" aria-label="Style de l'app">
       ${STYLES.map((st) => `
         <button class="style-card" data-act="style" data-val="${st.id}" aria-pressed="${styleId() === st.id}">
           ${stylePreview(st.id)}
-          <span style="display:flex;flex-direction:column;gap:2px;flex:1"><b style="font-size:16px">${esc(st.label)}${st.id === 'original' ? ' <span class="badge">par défaut</span>' : ''}</b><span class="small muted">${esc(st.desc)}</span></span>
+          <span style="display:flex;flex-direction:column;gap:2px;flex:1"><b style="font-size:1rem">${esc(st.label)}${st.id === 'original' ? ' <span class="badge">par défaut</span>' : ''}</b><span class="small muted">${esc(st.desc)}</span></span>
         </button>`).join('')}
     </div>
     <p class="group-title">Couleur de l’app</p>
     <div class="card flat">
-      <div class="grid4" style="grid-template-columns:repeat(7,minmax(0,1fr))" role="group" aria-label="Couleurs prédéfinies">
+      <div class="grid4" style="grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px" role="group" aria-label="Couleurs prédéfinies">
         ${ACCENTS.map((a) => `<button class="swatch" style="background:${a.color}" data-act="accent" data-val="${a.color}" aria-pressed="${a.color.toUpperCase() === current}" aria-label="${a.label}"></button>`).join('')}
       </div>
       <label class="row" style="padding:0;min-height:44px;border:0;cursor:pointer" for="f-accent">
         <span class="lbl">Couleur personnalisée</span>
-        <input id="f-accent" type="color" value="${esc(state.settings.accent)}" data-accent-input style="width:52px;height:36px;border:0;background:none;padding:0;cursor:pointer">
+        <input id="f-accent" type="color" value="${esc(state.settings.accent)}" data-accent-input style="width:52px;height:44px;border:0;background:none;padding:0;cursor:pointer">
       </label>
       ${custom ? '<span class="small muted">Couleur personnalisée active.</span>' : ''}
       <button class="btn" tabindex="-1" aria-hidden="true" style="pointer-events:none">Aperçu du bouton</button>
@@ -914,7 +914,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.1</b>
+      <b>PushPull · version 1.8.2</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -922,8 +922,8 @@ function viewSettings() {
 }
 
 function stylePreview(id) {
-  if (id === 'bd') return `<span class="preview" style="background:#FFF7D6;border:3px solid #111"><span style="font-family:'Bangers',sans-serif;font-size:20px;color:#C51C21;transform:rotate(-8deg);letter-spacing:.04em">POW !</span></span>`;
-  if (id === 'boxe') return `<span class="preview" style="background:#0B0B0B;flex-direction:column;gap:3px;padding:8px;box-sizing:border-box;align-items:stretch"><span style="height:3px;background:#F5F5F5"></span><span style="height:3px;background:#D11F2B"></span><span style="font-family:'Anton',sans-serif;font-size:15px;color:#F5F5F5;text-align:center;line-height:1.3">ROUND</span><span style="height:3px;background:#D11F2B"></span><span style="height:3px;background:#F5F5F5"></span></span>`;
+  if (id === 'bd') return `<span class="preview" style="background:#FFF7D6;border:3px solid #111"><span style="font-family:'Bangers',sans-serif;font-size:1.25rem;color:#C51C21;transform:rotate(-8deg);letter-spacing:.04em">POW !</span></span>`;
+  if (id === 'boxe') return `<span class="preview" style="background:#0B0B0B;flex-direction:column;gap:3px;padding:8px;box-sizing:border-box;align-items:stretch"><span style="height:3px;background:#F5F5F5"></span><span style="height:3px;background:#D11F2B"></span><span style="font-family:'Anton',sans-serif;font-size:0.9375rem;color:#F5F5F5;text-align:center;line-height:1.3">ROUND</span><span style="height:3px;background:#D11F2B"></span><span style="height:3px;background:#F5F5F5"></span></span>`;
   return `<span class="preview" style="background:#0F1012;border:1px solid #2E3138"><img src="icons/icon-192.png" alt="" width="44" height="44" style="border-radius:10px"></span>`;
 }
 
@@ -981,10 +981,10 @@ function builderItems(pl, i) {
             </div>
             <button class="icon-btn" data-act="b-remove" data-j="${j}" aria-label="Retirer ${esc(ex.name)}" style="width:36px;height:36px;flex:none">${icon.trash(16)}</button>
           </div>
-          <div style="display:flex;align-items:center;gap:8px">
-            <button class="icon-btn" data-act="b-sets" data-j="${j}" data-dir="-1" aria-label="Une série de moins" style="width:40px;height:40px;font-size:20px" ${it.sets <= 1 ? 'disabled' : ''}>−</button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <button class="icon-btn" data-act="b-sets" data-j="${j}" data-dir="-1" aria-label="Une série de moins" style="width:40px;height:40px;font-size:1.25rem" ${it.sets <= 1 ? 'disabled' : ''}>−</button>
             <b style="min-width:58px;text-align:center;white-space:nowrap">${plural(it.sets, 'série')}</b>
-            <button class="icon-btn" data-act="b-sets" data-j="${j}" data-dir="1" aria-label="Une série de plus" style="width:40px;height:40px;font-size:20px" ${it.sets >= 8 ? 'disabled' : ''}>+</button>
+            <button class="icon-btn" data-act="b-sets" data-j="${j}" data-dir="1" aria-label="Une série de plus" style="width:40px;height:40px;font-size:1.25rem" ${it.sets >= 8 ? 'disabled' : ''}>+</button>
             <span class="small muted" style="flex:1;white-space:nowrap">${e ? `${e.min === e.max ? e.min : `${e.min}–${e.max}`}${e.unit === 'sec' ? ' s' : ' rép.'}` : ''}</span>
             <button class="icon-btn" data-act="b-move" data-j="${j}" data-dir="-1" aria-label="Monter" style="width:40px;height:40px;transform:rotate(90deg)" ${j ? '' : 'disabled'}>${icon.back(16)}</button>
             <button class="icon-btn" data-act="b-move" data-j="${j}" data-dir="1" aria-label="Descendre" style="width:40px;height:40px;transform:rotate(90deg)" ${j < pl.items.length - 1 ? '' : 'disabled'}>${icon.next(16)}</button>
@@ -1056,14 +1056,14 @@ function viewBuilderWeek() {
         return `
         <div class="card" style="gap:6px">
           <div style="display:flex;justify-content:space-between;gap:8px">
-            <span class="kicker" style="font-size:12px">${WEEKDAYS[pl.day]}</span>
+            <span class="kicker" style="font-size:0.75rem">${WEEKDAYS[pl.day]}</span>
             <span class="small muted">${pl.items.length ? `≈ ${b.minutes} min · ${plural(pl.items.length, 'exercice')}` : 'vide'}</span>
           </div>
           <a href="#/creer/seance/${i}" style="text-decoration:none;color:inherit;display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <span><b style="font-family:var(--head);font-size:20px">${esc(pl.name)}</b><br><span class="small muted">${pl.items.length ? esc(muscleNames(b.focus)) : 'Touche pour ajouter des exercices'}</span></span>
+            <span><b style="font-family:var(--head);font-size:1.25rem">${esc(pl.name)}</b><br><span class="small muted">${pl.items.length ? esc(muscleNames(b.focus)) : 'Touche pour ajouter des exercices'}</span></span>
             ${icon.next(18)}
           </a>
-          ${B.sessions.length > 1 ? `<button class="btn sm ghost" data-act="b-del-session" data-i="${i}" style="align-self:flex-start;min-height:36px;color:var(--muted)">${icon.trash(14)} Retirer</button>` : ''}
+          ${B.sessions.length > 1 ? `<button class="btn sm ghost" data-act="b-del-session" data-i="${i}" style="align-self:flex-start;color:var(--muted)">${icon.trash(14)} Retirer</button>` : ''}
         </div>`;
       }).join('')}
     </div>
@@ -1127,11 +1127,11 @@ function pickerSheet() {
   <div class="sheet-bg" data-act="sheet-close">
     <div class="sheet" role="dialog" aria-modal="true" aria-label="Ajouter un exercice" data-stop data-pick-sheet style="max-height:88dvh;overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <h2 style="font-size:22px">Ajouter</h2>
+        <h2 style="font-size:1.375rem">Ajouter</h2>
         <button class="btn sm" data-act="sheet-close">Terminé</button>
       </div>
       <p class="small muted">${list.length} exercices possibles avec ton matériel. Touche pour ajouter ou retirer.</p>
-      <input class="input" type="search" placeholder="Rechercher" aria-label="Rechercher un exercice" value="${esc(ui.pick?.q || '')}" data-pick-search style="height:44px;font-size:15px;flex:none">
+      <input class="input" type="search" placeholder="Rechercher" aria-label="Rechercher un exercice" value="${esc(ui.pick?.q || '')}" data-pick-search style="min-height:44px;font-size:0.9375rem;flex:none">
       <div class="chips" style="flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;flex:none">
         <button class="chip" data-act="b-pick-filter" data-val="all" aria-pressed="${f === 'all'}" style="flex:none">Tous</button>
         ${muscles.map((m) => `<button class="chip" data-act="b-pick-filter" data-val="${m.id}" aria-pressed="${f === m.id}" style="flex:none">${m.label}</button>`).join('')}
@@ -1161,7 +1161,7 @@ function sheetHtml() {
     return `
     <div class="sheet-bg" data-act="sheet-close">
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Remplacer l'exercice" data-stop>
-        <h2 style="font-size:22px">Remplacer</h2>
+        <h2 style="font-size:1.375rem">Remplacer</h2>
         <p class="small muted">${esc(EXERCISE[item.id].name)} · même muscle, compatible avec ton matériel et tes zones sensibles.${sh.live ? '' : ' Ton choix est retenu pour toutes tes séances, même si ton programme est recalculé.'}</p>
         ${sh.live ? `<div class="segmented" role="group" aria-label="Durée du remplacement">
           <button data-act="swap-scope" data-val="today" aria-pressed="${!sh.always}">Juste aujourd’hui</button>
@@ -1180,7 +1180,7 @@ function sheetHtml() {
     return `
     <div class="sheet-bg" data-act="sheet-close">
       <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(sh.title)}" data-stop>
-        <h2 style="font-size:22px">${esc(sh.title)}</h2>
+        <h2 style="font-size:1.375rem">${esc(sh.title)}</h2>
         <p class="muted">${esc(sh.text)}</p>
         <button class="btn ${sh.danger ? 'danger' : ''}" data-act="${sh.act}">${esc(sh.ok)}</button>
         ${sh.alt ? `<button class="btn ${sh.altDanger ? 'danger' : 'soft'}" data-act="${sh.alt.act}">${esc(sh.alt.label)}</button>` : ''}
@@ -1192,7 +1192,7 @@ function sheetHtml() {
     return `
     <div class="sheet-bg" data-act="sheet-close">
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Options de la séance" data-stop>
-        <h2 style="font-size:22px">Que veux-tu faire ?</h2>
+        <h2 style="font-size:1.375rem">Que veux-tu faire ?</h2>
         <button class="btn" data-act="live-pause">Mettre en pause</button>
         <span class="small muted" style="margin-top:-4px">Reprends plus tard depuis l’accueil, rien n’est perdu.</span>
         <button class="btn soft" data-act="live-reset-ex">Recommencer cet exercice</button>
@@ -1209,7 +1209,7 @@ function sheetHtml() {
     return `
     <div class="sheet-bg" data-act="sheet-close">
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Exercices remplacés" data-stop>
-        <h2 style="font-size:22px">Exercices remplacés</h2>
+        <h2 style="font-size:1.375rem">Exercices remplacés</h2>
         ${prefs.length ? `<p class="small muted">Ces choix sont appliqués à chaque recalcul du programme, tant que l’exercice reste faisable.</p>
         <div class="list">${prefs.map(([from, to]) => `
           <div class="row"><span class="lbl">${esc(EXERCISE[from]?.name || from)}<br><span class="small muted">→ ${esc(EXERCISE[to]?.name || to)}</span></span>
@@ -1956,6 +1956,8 @@ document.addEventListener('change', async (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  // Les points et barres des graphiques se valident aussi au clavier.
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('svg [data-act="readout"]')) { e.preventDefault(); actions.readout(e.target); }
   if (e.key === 'Escape' && ui.sheet) { ui.sheet = null; drawOverlay(); }
 });
 
