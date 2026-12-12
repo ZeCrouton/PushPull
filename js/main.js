@@ -25,21 +25,21 @@ const LEX = {
     today: 'Aujourd’hui', next: 'Prochaine séance', start: 'Démarrer la séance', unit: 'exercice',
     todo: 'À faire', set: 'Série', rest: 'Repos', skip: 'Passer', nextEx: 'Suivant', finish: 'Terminer',
     doneKicker: 'Séance terminée', doneTitle: (n) => `Bien joué${n ? ' ' + n : ''} !`,
-    hits: [], restEnd: 'Repos terminé, série suivante !', back: 'Retour à l’accueil'
+    hits: [], setDone: 'Série faite', restEnd: 'Repos terminé, série suivante !', back: 'Retour à l’accueil'
   },
   bd: {
     tabs: ['Épisode', 'Saison', 'Exploits', 'Héros'],
     today: 'Épisode du jour', next: 'Prochain épisode', start: 'En action !', unit: 'scène',
     todo: 'Le plan du coach', set: 'Case', rest: 'Pause… tic tac', skip: 'Zap !', nextEx: 'Scène suivante', finish: 'Fin de l’épisode',
     doneKicker: 'Fin de l’épisode', doneTitle: () => 'KA-BOOM !',
-    hits: ['POW !', 'BAM !', 'WHAM !', 'BOUM !', 'ZING !', 'KRAK !'], restEnd: 'DRIIING ! On y retourne !', back: 'Retour à la couverture'
+    hits: ['POW !', 'BAM !', 'WHAM !', 'BOUM !', 'ZING !', 'KRAK !'], setDone: 'Case faite !', restEnd: 'DRIIING ! On y retourne !', back: 'Retour à la couverture'
   },
   boxe: {
     tabs: ['Ring', 'Calendrier', 'Palmarès', 'Boxeur'],
     today: 'Ce soir sur le ring', next: 'Prochain combat', start: 'Ding ! Monter sur le ring', unit: 'round',
     todo: 'Consigne du coin', set: 'N°', rest: 'Minute de repos', skip: 'Ding !', nextEx: 'Round suivant', finish: 'Fin du combat',
     doneKicker: 'L’arbitre lève ton bras', doneTitle: () => 'Victoire !',
-    hits: ['Touché !', 'Direct !', 'Crochet !', 'Uppercut !', 'Jab !'], restEnd: 'Ding ! Reprise suivante !', back: 'Retour aux vestiaires'
+    hits: ['Touché !', 'Direct !', 'Crochet !', 'Uppercut !', 'Jab !'], setDone: 'Série faite !', restEnd: 'Ding ! Reprise suivante !', back: 'Retour aux vestiaires'
   }
 };
 const styleId = () => (LEX[state.settings.style] ? state.settings.style : 'original');
@@ -649,74 +649,85 @@ function planLine(item, plan) {
 const restLeft = () => (state.live?.rest ? Math.max(0, Math.ceil((state.live.rest.endsAt - Date.now()) / 1000)) : 0);
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
+// Séance guidée : deux états seulement, « je fais ma série » et « je me repose ».
 function viewLive() {
   const L = state.live;
   // Séance commencée avec une ancienne version : on calcule la consigne manquante.
   L.items.forEach((it) => { if (!it.plan) it.plan = prescribe(it, state.log, { profile: state.profile, rir: L.rir, deload: L.deload }); });
-  const item = L.items[L.idx];
-  const ex = EXERCISE[item.id];
-  const loaded = hasLoad(ex);
-  const unitLabel = item.unit === 'sec' ? 'Sec.' : 'Rép.';
-  const target = `${item.min === item.max ? item.min : `${item.min}–${item.max}`}${item.unit === 'sec' ? ' s' : ''}`;
-  const isLast = L.idx === L.items.length - 1;
-  const left = restLeft();
-  const cols = loaded ? '34px 1fr 74px 64px 48px' : '34px 1fr 74px 48px';
-  return `
-  <main class="screen live">
+  return restLeft() ? liveRest(L) : liveWork(L);
+}
+
+const liveTopbar = (L) => `
     <div class="topbar">
       <button class="icon-btn" data-act="live-quit" aria-label="Options de la séance">${icon.close(20)}</button>
       <div style="flex:1;display:grid;grid-template-columns:repeat(${L.items.length},minmax(0,1fr));gap:4px" aria-hidden="true">
         ${L.items.map((it, i) => `<span style="height:6px;border-radius:3px;background:${it.log.every((x) => x.done) ? 'var(--accent)' : i === L.idx ? 'var(--accent-mid)' : 'var(--surface-2)'}"></span>`).join('')}
       </div>
       <span class="small" style="font-weight:600;font-variant-numeric:tabular-nums" data-elapsed>${mmss(Math.floor((Date.now() - L.startedAt) / 1000))}</span>
-    </div>
+    </div>`;
+
+// « 37,5 kg × 8 » ou « 30 s ».
+function setLabel(item, set) {
+  const n = item.unit === 'sec' ? `${set.reps || '—'} s` : `${set.reps || '—'} rép.`;
+  return hasLoad(EXERCISE[item.id]) && set.kg ? `${fmtKg(Number(set.kg))} kg × ${set.reps || '—'}` : n;
+}
+
+function liveWork(L) {
+  const item = L.items[L.idx];
+  const ex = EXERCISE[item.id];
+  const loaded = hasLoad(ex);
+  const j = item.log.findIndex((x) => !x.done);
+  const set = item.log[j];
+  const isLast = L.idx === L.items.length - 1;
+  const sec = item.unit === 'sec';
+  const range = `${item.min === item.max ? item.min : `${item.min}–${item.max}`}${sec ? ' s' : ''}`;
+  const started = item.log.some((x) => x.done);
+  const tip = (item.previous.length ? `La dernière fois : ${formatSets(item.previous, loaded, item.unit)}. ` : '') + item.plan.text;
+
+  const stepper = (key, act, label, value, less, more) => `
+    <div class="stepper">
+      <button class="icon-btn" data-act="${act}" data-dir="-1" aria-label="${less}">−</button>
+      <label>
+        <input inputmode="${key === 'kg' ? 'decimal' : 'numeric'}" data-live="${key}" data-j="${j}" value="${esc(value)}" placeholder="—">
+        <span class="small muted">${label}</span>
+      </label>
+      <button class="icon-btn" data-act="${act}" data-dir="1" aria-label="${more}">+</button>
+    </div>`;
+
+  const doneRows = item.log.map((x, k) => (x.done ? `
+    <button class="row" data-act="live-check" data-j="${k}" aria-label="Annuler la série ${k + 1}">
+      <span class="lbl">${T('set')} ${k + 1}</span><span class="val">${esc(setLabel(item, x))}</span><span style="color:var(--ok)">${icon.check(18)}</span>
+    </button>` : '')).join('');
+
+  const main = set
+    ? `<button class="btn btn-set" data-act="live-check" data-j="${j}">${icon.check(20)} ${T('setDone')}</button>`
+    : isLast
+      ? `<button class="btn btn-set" data-act="live-finish">${T('finish')}</button>`
+      : `<button class="btn btn-set" data-act="live-next">${T('nextEx')} ${icon.next(20)}</button>`;
+
+  return `
+  <main class="screen live">
+    ${liveTopbar(L)}
     <div style="display:flex;flex-direction:column;gap:6px">
       <p class="kicker">${esc(L.name)} · ${T('unit')} ${L.idx + 1} / ${L.items.length}</p>
       <h1 class="title" style="font-size:26px">${esc(ex.name)}</h1>
     </div>
-    <div class="card" style="gap:8px;border-color:var(--accent)">
-      <span class="kicker" style="font-size:12px">${T('todo')}</span>
-      <b style="font-family:var(--head);font-size:24px;line-height:1.15" data-plan-line>${esc(planLine(item, item.plan))}</b>
-      ${loaded ? `
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <span class="small muted">Charge${perDumbbell(ex) ? ' par haltère' : ''} :</span>
-        <button class="icon-btn" data-act="load-step" data-dir="-1" aria-label="Diminuer la charge de ${fmtKg(item.plan.step)} kg" style="width:44px;height:40px;font-size:20px">−</button>
-        <b style="font-family:var(--head);font-size:20px;min-width:72px;text-align:center" data-plan-kg>${item.plan.kg !== '' ? fmtKg(item.plan.kg) + ' kg' : '—'}</b>
-        <button class="icon-btn" data-act="load-step" data-dir="1" aria-label="Augmenter la charge de ${fmtKg(item.plan.step)} kg" style="width:44px;height:40px;font-size:20px">+</button>
-        ${item.plan.edited ? '<span class="badge">modifiée par toi</span>' : ''}
+    ${set ? `
+    <div class="card flat set-card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <b style="font-family:var(--head);font-size:20px">${T('set')} ${j + 1} sur ${item.log.length}</b>
+        <span class="small muted">fourchette ${range}</span>
       </div>
-      <span class="small muted">Ajuste ici pour toutes les séries restantes, ou série par série dans le tableau.</span>` : ''}
-      <span class="small muted">Repos ${item.rest >= 120 ? mmss(item.rest) : item.rest + ' s'} entre les séries · garde ${L.rir} rép. en réserve (fourchette ${target})</span>
-      ${item.plan.warmup.length ? `<span class="small"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
-    </div>
-    ${coach((item.previous.length ? `La dernière fois : ${formatSets(item.previous, loaded, item.unit)}. ` : '') + item.plan.text, item.plan.up ? 'wow' : 'smile')}
-    <div class="notice hide-bd ${item.plan.up ? 'ok' : ''}" style="gap:4px">
-      ${item.previous.length ? `<span class="small"><b>La dernière fois :</b> ${esc(formatSets(item.previous, loaded, item.unit))}</span>` : ''}
-      <span class="small">${esc(item.plan.text)}</span>
-    </div>
-    <div>
-      <div style="display:grid;grid-template-columns:${cols};gap:6px;padding:0 4px 6px;font-size:12px;color:var(--muted);font-weight:500">
-        <span>${T('set')}</span><span>Précédent</span>${loaded ? `<span>${perDumbbell(ex) ? 'kg/hal.' : 'kg'}</span>` : ''}<span>${unitLabel}</span><span></span>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:6px">
-        ${item.log.map((set, j) => {
-          const active = !set.done && item.log.findIndex((x) => !x.done) === j;
-          const prev = item.previous[j];
-          const field = `width:100%;height:44px;border-radius:10px;text-align:center;font-size:17px;font-weight:600;padding:0 4px;border:1px solid ${active ? 'var(--line-2)' : 'transparent'};background:${active ? 'var(--surface-2)' : 'transparent'}`;
-          return `
-          <div style="display:grid;grid-template-columns:${cols};gap:6px;align-items:center;min-height:54px;padding:0 4px;border-radius:14px;${set.done ? 'background:var(--ok-bg)' : active ? 'background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--accent)' : 'background:var(--pending-bg)'}">
-            <span style="font-family:var(--head);font-weight:700;font-size:16px;text-align:center">${j + 1}</span>
-            <span class="small muted">${prev ? esc(loaded ? `${fmtKg(prev.kg)} × ${prev.reps}` : `${prev.reps}${item.unit === 'sec' ? ' s' : ''}`) : '—'}</span>
-            ${loaded ? `<input aria-label="Charge en kg, série ${j + 1}" inputmode="decimal" data-live="kg" data-j="${j}" value="${esc(set.kg)}" placeholder="kg" style="${field}">` : ''}
-            <input aria-label="${item.unit === 'sec' ? 'Durée en secondes' : 'Répétitions'}, série ${j + 1}" inputmode="numeric" data-live="reps" data-j="${j}" value="${esc(set.reps)}" placeholder="${esc(item.unit === 'sec' ? item.max : `${item.min}-${item.max}`)}" style="${field}">
-            <button data-act="live-check" data-j="${j}" aria-label="${set.done ? 'Annuler la série' : 'Valider la série'} ${j + 1}" aria-pressed="${set.done}" style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:0;${set.done ? 'background:var(--ok);color:#0B1A10;border:0' : 'background:transparent;color:var(--muted);border:1.5px solid var(--line-2)'}">${icon.check(18)}</button>
-          </div>`;
-        }).join('')}
-      </div>
-      <div style="display:flex;gap:8px;margin-top:8px">
-        <button class="btn sm soft" data-act="live-add-set">+ Ajouter une série</button>
-        ${item.log.length > 1 && !item.log[item.log.length - 1].done ? '<button class="btn sm ghost" data-act="live-remove-set">Retirer une série</button>' : ''}
-      </div>
+      ${loaded ? stepper('kg', 'load-step', perDumbbell(ex) ? 'kg par haltère' : 'kg', set.kg.replace('.', ','), `Diminuer la charge de ${fmtKg(item.plan.step)} kg`, `Augmenter la charge de ${fmtKg(item.plan.step)} kg`) : ''}
+      ${stepper('reps', 'reps-step', sec ? 'secondes' : 'répétitions', set.reps, sec ? '5 secondes de moins' : 'Une répétition de moins', sec ? '5 secondes de plus' : 'Une répétition de plus')}
+      <span class="small muted" style="text-align:center">Garde ${L.rir} rép. en réserve</span>
+      ${!started && item.plan.warmup.length ? `<span class="small" style="text-align:center"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
+    </div>` : `<div class="notice ok"><span><b>Toutes les séries sont faites.</b></span></div>`}
+    ${set && !started ? `${coach(tip, item.plan.up ? 'wow' : 'smile')}<p class="small muted hide-bd">${esc(tip)}</p>` : ''}
+    ${doneRows ? `<div class="list">${doneRows}</div>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn sm soft" data-act="live-add-set">+ Ajouter une série</button>
+      ${item.log.length > 1 && !item.log[item.log.length - 1].done ? '<button class="btn sm ghost" data-act="live-remove-set">Retirer une série</button>' : ''}
     </div>
     <details class="card flat" style="gap:8px">
       <summary style="cursor:pointer;font-weight:600">Consignes</summary>
@@ -725,23 +736,57 @@ function viewLive() {
     </details>
     <div class="grow"></div>
     <div class="footer">
-      ${left ? `
-      <div class="notice" style="flex-direction:row;align-items:center;gap:12px;border-color:var(--accent);background:var(--accent-soft);color:var(--text)" role="timer" aria-label="Temps de repos restant">
-        <div style="flex:1;display:flex;flex-direction:column;gap:6px">
-          <span class="small" style="font-weight:600">${T('rest')}</span>
-          <div style="height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden"><div data-rest-bar style="height:100%;border-radius:3px;background:var(--accent);width:${Math.round((left / L.rest.total) * 100)}%"></div></div>
-        </div>
-        <span data-rest-left style="font-family:var(--head);font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;min-width:70px;text-align:right">${mmss(left)}</span>
-        <button class="btn sm soft" data-act="rest-add">+15 s</button>
-        <button class="btn sm" data-act="rest-skip">${T('skip')}</button>
-      </div>` : ''}
-      <div style="display:grid;grid-template-columns:48px 1fr 1fr;gap:8px">
-        <button class="btn soft" data-act="live-prev" aria-label="Exercice précédent" ${L.idx ? '' : 'disabled'} style="padding:0">${icon.back(20)}</button>
-        <button class="btn soft" data-act="swap-open" data-live="1" data-i="${L.idx}">${icon.swap(16)} Remplacer</button>
-        ${isLast ? `<button class="btn" data-act="live-finish">${T('finish')}</button>` : `<button class="btn ${item.log.every((x) => x.done) ? '' : 'light'}" data-act="live-next">${T('nextEx')} ${icon.next(18)}</button>`}
+      ${main}
+      <div class="live-nav">
+        <button class="btn sm soft" data-act="live-prev" aria-label="Exercice précédent" ${L.idx ? '' : 'disabled'}>${icon.back(20)}</button>
+        <button class="btn sm soft" data-act="swap-open" data-live="1" data-i="${L.idx}">${icon.swap(16)} Remplacer</button>
+        <button class="btn sm soft" data-act="live-next" aria-label="Exercice suivant" ${isLast ? 'disabled' : ''}>${icon.next(20)}</button>
       </div>
     </div>
   </main>`;
+}
+
+function liveRest(L) {
+  const item = L.items[L.idx];
+  const left = restLeft();
+  const complete = item.log.every((x) => x.done);
+  const nextItem = complete ? L.items[L.idx + 1] : item;
+  const j = nextItem ? nextItem.log.findIndex((x) => !x.done) : -1;
+  const last = item.log.map((x) => x.done).lastIndexOf(true);
+  return `
+  <main class="screen live">
+    ${liveTopbar(L)}
+    <div class="rest" role="timer" aria-label="Temps de repos restant">
+      <h1 class="kicker">${T('rest')}</h1>
+      <span class="rest-time" data-rest-left>${mmss(left)}</span>
+      <div class="rest-track"><div data-rest-bar style="width:${Math.round((left / L.rest.total) * 100)}%"></div></div>
+    </div>
+    ${nextItem && j >= 0 ? `
+    <div class="card flat" style="gap:4px;text-align:center">
+      <span class="small muted">Ensuite · ${T('set').toLowerCase()} ${j + 1} sur ${nextItem.log.length}</span>
+      <b style="font-size:16px">${esc(EXERCISE[nextItem.id].name)}</b>
+      <b style="font-family:var(--head);font-size:28px">${esc(setLabel(nextItem, nextItem.log[j]))}</b>
+    </div>` : ''}
+    ${last >= 0 ? `
+    <div class="list"><button class="row" data-act="rest-fix">
+      <span class="lbl">${T('set')} ${last + 1} : ${esc(setLabel(item, item.log[last]))}</span><span class="val">Corriger</span>${icon.edit(16)}
+    </button></div>` : ''}
+    <div class="grow"></div>
+    <div class="footer">
+      <button class="btn btn-set" data-act="rest-skip">${T('skip')}</button>
+      <button class="btn soft" data-act="rest-add">+15 s</button>
+    </div>
+  </main>`;
+}
+
+// Fin du repos : si l'exercice est terminé, on passe au suivant (sauf menu ouvert).
+function endRest() {
+  const L = state.live;
+  L.rest = null;
+  if (!ui.sheet && L.idx < L.items.length - 1 && L.items[L.idx].log.every((x) => x.done)) {
+    L.idx++;
+    lastRoute = null;
+  }
 }
 
 function viewSummary() {
@@ -869,7 +914,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.7.1</b>
+      <b>PushPull · version 1.8.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1522,6 +1567,7 @@ const actions = {
     if (!finished) { L.rest = { endsAt: Date.now() + item.rest * 1000, total: item.rest }; unlockAudio(); }
     persist();
     render();
+    if (L.rest) window.scrollTo(0, 0);
     const hits = T('hits');
     const hit = hits.length ? hits[Math.floor(Math.random() * hits.length)] + ' ' : '';
     if (adjust) toast(hit + adjust);
@@ -1557,7 +1603,24 @@ const actions = {
   'live-next': () => { const L = state.live; if (L.idx < L.items.length - 1) { L.idx++; persist(); lastRoute = null; render(); } },
   'live-prev': () => { const L = state.live; if (L.idx > 0) { L.idx--; persist(); lastRoute = null; render(); } },
   'rest-add': () => { const r = state.live.rest; if (r) { r.endsAt += 15000; r.total += 15; persist(); tick(); } },
-  'rest-skip': () => { state.live.rest = null; persist(); render(); },
+  'rest-skip': () => { endRest(); persist(); render(); },
+  'rest-fix': () => {
+    const item = state.live.items[state.live.idx];
+    const k = item.log.map((x) => x.done).lastIndexOf(true);
+    if (k >= 0) item.log[k].done = false;
+    state.live.rest = null;
+    persist();
+    render();
+  },
+  'reps-step': (el) => {
+    const item = state.live.items[state.live.idx];
+    const set = item.log.find((x) => !x.done);
+    if (!set) return;
+    const step = item.unit === 'sec' ? 5 : 1;
+    set.reps = String(Math.max(1, (Number(set.reps) || Number(item.plan.reps) || 0) + Number(el.dataset.dir) * step));
+    persist();
+    render();
+  },
   'live-quit': () => { ui.sheet = { type: 'live-menu' }; drawOverlay(); },
   'live-reset-ex': () => {
     const L = state.live;
@@ -1730,14 +1793,11 @@ function tick() {
       if (bar) bar.style.width = `${Math.round((left / L.rest.total) * 100)}%`;
     }
     if (left <= 0) {
-      L.rest = null;
+      endRest();
       persist();
       beep();
       if (state.settings.vibrate !== false && navigator.vibrate) navigator.vibrate([250, 120, 250]);
-      if (onLive) {
-        const focused = document.activeElement?.dataset?.live;
-        if (!focused) render(); else app.querySelector('[role="timer"]')?.remove();
-      }
+      if (onLive) render();
       toast(T('restEnd'));
     }
   }

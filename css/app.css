@@ -294,3 +294,22 @@ html[data-style="original"] .coach-card .kicker { color: #8FB4FF; }
 html[data-style="original"] .coach-card .muted { color: #C3CBDA; }
 html[data-style="original"] .list.upcoming { background: #13231A; border-color: #2F6B44; }
 html[data-style="original"] .upcoming .row { border-bottom-color: #2F6B44; }
+
+/* ---------- Séance guidée : série / repos ---------- */
+.live .footer { padding-bottom: calc(10px + var(--safe-b)); margin-bottom: calc(-24px - var(--safe-b)); }
+.set-card { gap: 14px; }
+.stepper { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 10px; align-items: center; }
+.stepper .icon-btn { width: 56px; height: 64px; font-size: 28px; background: var(--surface-2); }
+.stepper label { display: flex; flex-direction: column; align-items: center; }
+.stepper input { width: 100%; border: 0; background: transparent; text-align: center; font-family: var(--head); font-size: 44px; font-weight: 700; line-height: 1.1; padding: 0; }
+.live .btn-set { min-height: 64px; font-size: 19px; }
+html:is([data-style="bd"], [data-style="boxe"]) .live .footer .btn-set { font-size: 22px; }
+.live-nav { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
+.live-nav .btn { width: 100%; }
+.live-nav .btn[disabled] { opacity: .35; }
+.rest { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 0 8px; }
+.rest h1 { font-size: 15px; }
+.rest-time { font-family: var(--head); font-size: 104px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.rest-track { width: 100%; height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.rest-track > div { height: 100%; background: var(--accent); border-radius: 5px; transition: width .25s linear; }
+body:has(.screen.live) .toast { bottom: calc(172px + var(--safe-b)); }
