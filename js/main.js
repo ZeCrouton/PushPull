@@ -914,7 +914,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.0</b>
+      <b>PushPull · version 1.8.1</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -922,7 +922,7 @@ function viewSettings() {
 }
 
 function stylePreview(id) {
-  if (id === 'bd') return `<span class="preview" style="background:#FFF7D6;border:3px solid #111"><span style="font-family:'Bangers',sans-serif;font-size:20px;color:#E8262B;transform:rotate(-8deg);letter-spacing:.04em">POW !</span></span>`;
+  if (id === 'bd') return `<span class="preview" style="background:#FFF7D6;border:3px solid #111"><span style="font-family:'Bangers',sans-serif;font-size:20px;color:#C51C21;transform:rotate(-8deg);letter-spacing:.04em">POW !</span></span>`;
   if (id === 'boxe') return `<span class="preview" style="background:#0B0B0B;flex-direction:column;gap:3px;padding:8px;box-sizing:border-box;align-items:stretch"><span style="height:3px;background:#F5F5F5"></span><span style="height:3px;background:#D11F2B"></span><span style="font-family:'Anton',sans-serif;font-size:15px;color:#F5F5F5;text-align:center;line-height:1.3">ROUND</span><span style="height:3px;background:#D11F2B"></span><span style="height:3px;background:#F5F5F5"></span></span>`;
   return `<span class="preview" style="background:#0F1012;border:1px solid #2E3138"><img src="icons/icon-192.png" alt="" width="44" height="44" style="border-radius:10px"></span>`;
 }
@@ -1222,16 +1222,70 @@ function sheetHtml() {
   return '';
 }
 
-function drawOverlay() {
+// Sélecteur qui retrouve le même contrôle après un redessin.
+function focusKey(el) {
+  if (!el || el === document.body || !el.tagName) return null;
+  if (el.id) return '#' + CSS.escape(el.id);
+  const attrs = ['data-act', 'data-live', 'data-field', 'data-val', 'data-id', 'data-key', 'data-i', 'data-j', 'data-dir', 'href']
+    .filter((n) => el.hasAttribute(n)).map((n) => `[${n}="${CSS.escape(el.getAttribute(n))}"]`);
+  return attrs.length ? el.tagName.toLowerCase() + attrs.join('') : null;
+}
+
+function focusOn(root, key) {
+  const el = key && root.querySelector(key);
+  if (!el || el.disabled) return false;
+  el.focus({ preventScroll: true });
+  return true;
+}
+
+function focusTitle(root) {
+  const title = root.querySelector('h1, h2');
+  if (!title) return;
+  title.setAttribute('tabindex', '-1');
+  title.focus({ preventScroll: true });
+}
+
+let opener = null; // contrôle qui a ouvert la feuille, à qui rendre le focus
+
+// La feuille et le message ont chacun leur conteneur : un message ne redessine pas la feuille,
+// et sa zone reste en place pour être annoncée par les lecteurs d'écran.
+function overlayLayer() {
   let layer = document.getElementById('overlay');
-  if (!layer) { layer = document.createElement('div'); layer.id = 'overlay'; document.body.appendChild(layer); }
-  const y = layer.querySelector('.sheet')?.scrollTop || 0;
-  const ly = layer.querySelector('[data-pick-list]')?.scrollTop || 0;
-  layer.innerHTML = sheetHtml() + (ui.toast ? `<div class="toast" role="status">${esc(ui.toast)}</div>` : '');
-  const sheet = layer.querySelector('.sheet');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'overlay';
+    layer.innerHTML = '<div data-sheet-host></div><div data-toast-host role="status"></div>';
+    document.body.appendChild(layer);
+  }
+  return layer;
+}
+
+function drawOverlay() {
+  const layer = overlayLayer();
+  const host = layer.querySelector('[data-sheet-host]');
+  layer.querySelector('[data-toast-host]').innerHTML = ui.toast ? `<div class="toast">${esc(ui.toast)}</div>` : '';
+  const html = sheetHtml();
+  if (html === host.dataset.html) return;
+  const wasOpen = !!host.firstElementChild;
+  const active = document.activeElement;
+  const inside = host.contains(active) ? focusKey(active) : null;
+  if (!wasOpen && html) opener = focusKey(active);
+  const y = host.querySelector('.sheet')?.scrollTop || 0;
+  const ly = host.querySelector('[data-pick-list]')?.scrollTop || 0;
+  host.innerHTML = html;
+  host.dataset.html = html;
+  // Derrière une feuille ouverte, l'écran n'est plus actif.
+  app.inert = !!html;
+  const sheet = host.querySelector('.sheet');
   if (sheet && y) sheet.scrollTop = y;
-  const pick = layer.querySelector('[data-pick-list]');
+  const pick = host.querySelector('[data-pick-list]');
   if (pick && ly) pick.scrollTop = ly;
+  if (sheet) {
+    if (!focusOn(host, inside)) focusTitle(sheet);
+  } else if (wasOpen) {
+    if (!focusOn(app, opener)) focusTitle(app);
+    opener = null;
+  }
 }
 
 // ---------- Navigation ----------
@@ -1297,13 +1351,15 @@ function render(opts = {}) {
   const key = location.hash;
   const sameScreen = key === lastRoute;
   const y = window.scrollY;
-  if (!sameScreen) ui.sheet = null;
+  if (!sameScreen) { ui.sheet = null; opener = null; }
+  const focused = app.contains(document.activeElement) ? focusKey(document.activeElement) : null;
+  const hadFocus = app.contains(document.activeElement);
   app.innerHTML = html;
+  app.inert = !!ui.sheet;
   window.scrollTo(0, sameScreen ? y : 0);
-  if (!sameScreen) {
-    const h1 = app.querySelector('h1');
-    if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
-  }
+  // Même écran : on rend le focus au même contrôle. Sinon, ou s'il a disparu : le titre.
+  if (!sameScreen) focusTitle(app);
+  else if (hadFocus && !focusOn(app, focused)) focusTitle(app);
   lastRoute = key;
   if (opts.overlay !== false) drawOverlay();
   keepAwake(r.name === 'go');

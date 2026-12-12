@@ -26,15 +26,25 @@ export function isHex(v) {
 export function applyAccent(hex, light = false) {
   const color = isHex(hex) ? hex : '#E3171B';
   const rgb = hexToRgb(color);
-  const surface = hexToRgb(light ? '#FFFFFF' : '#1A1C20');
+  // Fond le moins favorable du style pour le texte coloré (crème en BD, cartes en sombre).
+  const surface = hexToRgb(light ? '#FFF7D6' : '#1C1F24');
   // Texte posé sur la couleur : noir ou blanc selon le meilleur contraste.
-  const ink = contrast(rgb, [255, 255, 255]) >= contrast(rgb, [17, 17, 17]) ? '#FFFFFF' : '#111111';
+  const white = [255, 255, 255];
+  let ink = contrast(rgb, white) >= contrast(rgb, [17, 17, 17]) ? '#FFFFFF' : '#111111';
+  // Ni l'un ni l'autre n'atteint 4,5:1 : on fonce un peu le fond et on écrit en blanc.
+  let fill = rgb;
+  if (contrast(rgb, hexToRgb(ink)) < 4.5) {
+    ink = '#FFFFFF';
+    for (let t = 0.02; t <= 1 && contrast(fill, white) < 4.5; t += 0.02) fill = mix(rgb, [0, 0, 0], t);
+  }
   // Variante texte lisible sur le fond du style (au moins 4,5:1) : éclaircie sur fond sombre, assombrie sur fond clair.
   let text = rgb;
   const toward = light ? [0, 0, 0] : [255, 255, 255];
-  for (let t = 0; t <= 1 && contrast(text, surface) < 4.5; t += 0.05) text = mix(rgb, toward, t);
+  // Il doit aussi rester lisible sur son fond teinté (étiquettes).
+  const tinted = mix(surface, rgb, 0.14);
+  for (let t = 0; t <= 1 && Math.min(contrast(text, surface), contrast(text, tinted)) < 4.6; t += 0.05) text = mix(rgb, toward, t);
   const root = document.documentElement.style;
-  root.setProperty('--accent', color);
+  root.setProperty('--accent', rgbToHex(fill));
   root.setProperty('--accent-ink', ink);
   root.setProperty('--accent-soft', `rgba(${rgb.join(',')}, 0.14)`);
   root.setProperty('--accent-mid', `rgba(${rgb.join(',')}, 0.5)`);
