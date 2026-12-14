@@ -139,6 +139,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 32px; }
 .list { border-radius: 16px; background: var(--surface); overflow: hidden; }
 .row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--surface-2); background: transparent; color: var(--text); text-decoration: none; width: 100%; text-align: left; font-size: 0.9375rem; }
 .row:last-child { border-bottom: 0; }
+.row[hidden] { display: none; }
 .row .lbl { flex: 1; }
 .row .val { color: var(--muted); font-size: 0.875rem; text-align: right; }
 .reason { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--surface-2); }

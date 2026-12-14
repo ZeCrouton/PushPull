@@ -914,7 +914,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.2</b>
+      <b>PushPull · version 1.8.3</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1113,13 +1113,17 @@ function viewBuilderReview() {
   </main>`;
 }
 
+// Recherche tolérante : sans accents ni majuscules, mots dans n'importe quel ordre.
+const fold = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim();
+const matches = (name, q) => { const n = fold(name); return fold(q).split(' ').every((w) => n.includes(w)); };
+
 function pickerSheet() {
   const B = ui.builder;
   const pl = B?.sessions[B.cur];
   if (!pl) return '';
   const list = catalog(state.profile);
   const f = ui.pick?.m || 'all';
-  const q = (ui.pick?.q || '').toLowerCase();
+  const q = ui.pick?.q || '';
   const muscles = MUSCLES.filter((m) => list.some((e) => e.m === m.id));
   const chosen = new Set(pl.items.map((x) => x.id));
   const shown = list.filter((e) => f === 'all' || e.m === f);
@@ -1137,7 +1141,7 @@ function pickerSheet() {
         ${muscles.map((m) => `<button class="chip" data-act="b-pick-filter" data-val="${m.id}" aria-pressed="${f === m.id}" style="flex:none">${m.label}</button>`).join('')}
       </div>
       <div class="list scroll-list" data-pick-list>${shown.map((e) => `
-        <button class="row" data-act="b-pick" data-id="${e.id}" data-name="${esc(e.name.toLowerCase())}" aria-pressed="${chosen.has(e.id)}" ${q && !e.name.toLowerCase().includes(q) ? 'hidden' : ''}>
+        <button class="row" data-act="b-pick" data-id="${e.id}" data-name="${esc(e.name.toLowerCase())}" aria-pressed="${chosen.has(e.id)}" ${matches(e.name, q) ? '' : 'hidden'}>
           <span class="lbl">${esc(e.name)}<br><span class="small muted">${esc(MUSCLE[e.m].label)} · ${e.t === 'c' ? 'polyarticulaire' : 'isolation'}${e.zone ? ' · <span style="color:var(--warn-text)">zone sensible</span>' : e.hard ? ' · <span style="color:var(--warn-text)">technique</span>' : ''}</span></span>
           <span style="width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;${chosen.has(e.id) ? 'background:var(--accent);color:var(--accent-ink)' : 'border:1.5px solid var(--line-2);color:var(--muted)'}">${chosen.has(e.id) ? icon.check(14) : '+'}</span>
         </button>`).join('')}</div>
@@ -1892,8 +1896,8 @@ document.addEventListener('input', (e) => {
   const el = e.target;
   if (el.matches('[data-builder-name]') && ui.builder) ui.builder.sessions[ui.builder.cur].name = el.value;
   if (el.matches('[data-pick-search]') && ui.pick) {
-    ui.pick.q = el.value.trim().toLowerCase();
-    document.querySelectorAll('[data-act="b-pick"]').forEach((b) => { b.hidden = !!ui.pick.q && !b.dataset.name.includes(ui.pick.q); });
+    ui.pick.q = el.value.trim();
+    document.querySelectorAll('[data-act="b-pick"]').forEach((b) => { b.hidden = !matches(b.dataset.name, ui.pick.q); });
   }
   if (el.dataset.field && draft) {
     draft[el.dataset.field] = el.type === 'range' ? Number(el.value) : el.value.trim();
