@@ -83,7 +83,7 @@ const r1 = (n) => Math.round(n);
 
 // Avis du coach. Retourne { verdict, good: [], warn: [], info: [] }.
 // recent : muscles travaillés hier ou avant-hier (pour la séance du jour).
-export function review(profile, sessions, { mode = 'jour', recent = [] } = {}) {
+export function review(profile, sessions, { mode = 'jour', recent = [], warmup = true } = {}) {
   const ctx = context(profile);
   const good = [], warn = [], info = [];
   const all = sessions.flatMap((s) => s.exercises);
@@ -99,7 +99,7 @@ export function review(profile, sessions, { mode = 'jour', recent = [] } = {}) {
 
     if (s.minutes > Math.max(duree, m2) + 10) warn.push({ title: `${tag}séance longue (≈ ${s.minutes} min)`, text: `Tu as prévu ${duree} min. Au-delà de ${m2} min, la qualité des dernières séries baisse : retire une série par-ci par-là ou un exercice d’isolation.` });
     else if (s.minutes < 20 && sets < 6) info.push({ title: `${tag}séance courte (≈ ${s.minutes} min)`, text: 'Parfait pour un jour chargé. Pour progresser, vise au moins 6 à 8 séries de travail.' });
-    else if (mode === 'jour') good.push({ title: `Durée adaptée (≈ ${s.minutes} min)`, text: `Dans ta fourchette de ${m1} à ${m2} min, échauffement compris.` });
+    else if (mode === 'jour') good.push({ title: `Durée adaptée (≈ ${s.minutes} min)`, text: `Dans ta fourchette de ${m1} à ${m2} min${warmup ? ', échauffement compris' : ''}.` });
 
     if (ex.length > 10) warn.push({ title: `${tag}${ex.length} exercices`, text: 'C’est beaucoup pour une séance : mieux vaut moins d’exercices bien faits, avec quelques séries de plus.' });
 

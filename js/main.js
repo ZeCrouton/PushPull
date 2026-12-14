@@ -206,7 +206,7 @@ function viewStep(index, mode) {
 function programStats(p) {
   const weekly = Object.values(p.weeklySets);
   const avg = weekly.length ? Math.round(weekly.reduce((a, b) => a + b, 0) / weekly.length) : 0;
-  const minutes = p.sessions.length ? Math.round(p.sessions.reduce((t, s) => t + s.minutes, 0) / p.sessions.length) : 0;
+  const minutes = p.sessions.length ? Math.round(p.sessions.reduce((t, s) => t + mins(s), 0) / p.sessions.length) : 0;
   return `
   <div class="grid4">
     <div class="stat"><b>${p.sessions.length}</b><span>séances / sem.</span></div>
@@ -264,6 +264,9 @@ function missedSessions() {
   }).sort((a, b) => a.day - b.day);
 }
 
+// Durée affichée : sans les 8 min d'échauffement quand l'utilisateur l'a supprimé.
+const mins = (x) => Math.max(0, x.minutes - (state.settings.warmup === false && x.minutes ? 8 : 0));
+
 function viewEmpty(tab) {
   return `
   <main class="screen with-nav">
@@ -300,7 +303,7 @@ function viewHome() {
       </div>
       ${streak ? `<span class="badge accent" style="min-height:34px;padding:0 12px;gap:6px">${icon.flame(16)} ${plural(streak, 'semaine')}</span>` : ''}
     </div>
-    ${coach(doneToday ? 'Bien joué pour aujourd’hui ! Repose-toi, le prochain épisode arrive vite.' : isToday ? `Salut${state.profile.prenom ? ' ' + state.profile.prenom : ''} ! Aujourd’hui : ${focus.name}. ${s.exercises.length} scènes, environ ${focus.minutes} min. On y va ?` : `Pas d’épisode aujourd’hui : récupère bien. Prochain épisode ${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][focus.day]} : ${focus.name}.`)}
+    ${coach(doneToday ? 'Bien joué pour aujourd’hui ! Repose-toi, le prochain épisode arrive vite.' : isToday ? `Salut${state.profile.prenom ? ' ' + state.profile.prenom : ''} ! Aujourd’hui : ${focus.name}. ${s.exercises.length} scènes, environ ${mins(focus)} min. On y va ?` : `Pas d’épisode aujourd’hui : récupère bien. Prochain épisode ${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][focus.day]} : ${focus.name}.`)}
     ${state.live ? `<a class="notice ok" href="#/go" style="text-decoration:none;flex-direction:row;align-items:center;justify-content:space-between"><span><b>Séance en cours :</b> ${esc(state.live.name)}</span><span class="btn sm light">Reprendre</span></a>` : ''}
     ${wk.deload ? '<div class="notice"><span><b>Semaine de récupération.</b> Moitié moins de séries, effort léger : c’est là que tu récupères et progresses.</span></div>' : ''}
     <h2 class="sec-title">Ma semaine</h2>
@@ -316,7 +319,7 @@ function viewHome() {
     <div class="card hero">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <span class="kicker" style="font-size:0.75rem">${isToday ? T('today') : `${T('next')} · ${WEEKDAYS[focus.day]}`}</span>
-        <span class="small muted">≈ ${focus.minutes} min</span>
+        <span class="small muted">≈ ${mins(focus)} min</span>
       </div>
       <div>
         <h2 style="font-size:2rem">${esc(focus.name)}</h2>
@@ -380,7 +383,7 @@ function viewProgram() {
     </div>
     ${warningsList(p.warnings)}
     ${dayCustom() ? `<a class="card" href="#/seance/j0" style="text-decoration:none;color:inherit;gap:6px;border-color:var(--accent)">
-      <div style="display:flex;justify-content:space-between;gap:8px"><span class="kicker" style="font-size:0.75rem">Aujourd’hui · créée par toi</span><span class="small muted">≈ ${dayCustom().minutes} min</span></div>
+      <div style="display:flex;justify-content:space-between;gap:8px"><span class="kicker" style="font-size:0.75rem">Aujourd’hui · créée par toi</span><span class="small muted">≈ ${mins(dayCustom())} min</span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b style="font-family:var(--head);font-size:1.25rem">${esc(dayCustom().name)}</b><br><span class="small muted">${esc(muscleNames(dayCustom().focus))}</span></span>${icon.next(18)}</div>
     </a>` : ''}
     <h2 class="sec-title">Mes séances</h2>
@@ -389,7 +392,7 @@ function viewProgram() {
         <a class="card" href="#/seance/${s.id}" style="text-decoration:none;color:inherit;gap:6px">
           <div style="display:flex;justify-content:space-between;gap:8px">
             <span class="kicker" style="font-size:0.75rem">${WEEKDAYS[s.day] || ''}</span>
-            <span class="small muted">≈ ${s.minutes} min · ${plural(s.exercises.length, 'exercice')}</span>
+            <span class="small muted">≈ ${mins(s)} min · ${plural(s.exercises.length, 'exercice')}</span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
             <span><b style="font-family:var(--head);font-size:1.25rem">${esc(s.name)}</b><br><span class="small muted">${esc(muscleNames(s.focus))}</span></span>
@@ -416,7 +419,7 @@ function viewSession(id) {
     <div class="topbar">
       <a class="icon-btn" href="#/accueil" aria-label="Retour">${icon.back(20)}</a>
       <span class="grow"></span>
-      <span class="badge">${icon.clock(14)}&nbsp;≈ ${base.minutes} min</span>
+      <span class="badge">${icon.clock(14)}&nbsp;≈ ${mins(base)} min</span>
     </div>
     <div style="display:flex;flex-direction:column;gap:6px">
       <p class="kicker">${id === 'j0' ? 'Aujourd’hui · créée par toi' : `${WEEKDAYS[base.day] || ''} · semaine ${wk.week}${base.custom ? ' · perso' : ''}`}</p>
@@ -1024,7 +1027,7 @@ function builderItems(pl, i) {
       }).join('')}
     </div>
     <button class="btn soft" data-act="b-pick-open">+ Ajouter un exercice</button>
-    ${pl.items.length ? `<p class="small muted" style="text-align:center">≈ ${built.minutes} min · ${plural(pl.items.length, 'exercice')} · ${plural(pl.items.reduce((t, x) => t + x.sets, 0), 'série')}</p>` : ''}`;
+    ${pl.items.length ? `<p class="small muted" style="text-align:center">≈ ${mins(built)} min · ${plural(pl.items.length, 'exercice')} · ${plural(pl.items.reduce((t, x) => t + x.sets, 0), 'série')}</p>` : ''}`;
 }
 
 function viewBuilderSession(i) {
@@ -1088,7 +1091,7 @@ function viewBuilderWeek() {
         <div class="card" style="gap:6px">
           <div style="display:flex;justify-content:space-between;gap:8px">
             <span class="kicker" style="font-size:0.75rem">${WEEKDAYS[pl.day]}</span>
-            <span class="small muted">${pl.items.length ? `≈ ${b.minutes} min · ${plural(pl.items.length, 'exercice')}` : 'vide'}</span>
+            <span class="small muted">${pl.items.length ? `≈ ${mins(b)} min · ${plural(pl.items.length, 'exercice')}` : 'vide'}</span>
           </div>
           <a href="#/creer/seance/${i}" style="text-decoration:none;color:inherit;display:flex;justify-content:space-between;align-items:center;gap:8px">
             <span><b style="font-family:var(--head);font-size:1.25rem">${esc(pl.name)}</b><br><span class="small muted">${pl.items.length ? esc(muscleNames(b.focus)) : 'Touche pour ajouter des exercices'}</span></span>
@@ -1111,8 +1114,8 @@ function viewBuilderReview() {
   const day = B.mode === 'jour';
   const sessions = B.sessions.map(builtOf).filter((x) => x.exercises.length);
   if (!sessions.length) return viewMissing();
-  const r = review(state.profile, sessions, { mode: B.mode, recent: day ? recentMuscles() : [] });
-  const minutes = Math.round(sessions.reduce((t, x) => t + x.minutes, 0) / sessions.length);
+  const r = review(state.profile, sessions.map((x) => ({ ...x, minutes: mins(x) })), { warmup: state.settings.warmup !== false, mode: B.mode, recent: day ? recentMuscles() : [] });
+  const minutes = Math.round(sessions.reduce((t, x) => t + mins(x), 0) / sessions.length);
   const sets = sessions.reduce((t, x) => t + x.exercises.reduce((a, e) => a + e.sets, 0), 0);
   const block = (title, list, cls) => list.length ? `<p class="group-title">${title}</p>${list.map((x) => `<div class="notice ${cls}"><span><b>${esc(x.title)}</b><br>${esc(x.text)}</span></div>`).join('')}` : '';
   return `
