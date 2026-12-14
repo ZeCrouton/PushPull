@@ -914,7 +914,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.3</b>
+      <b>PushPull · version 1.8.4</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1142,7 +1142,7 @@ function pickerSheet() {
   const shown = list.filter((e) => f === 'all' || e.m === f);
   return `
   <div class="sheet-bg" data-act="sheet-close">
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="Ajouter un exercice" data-stop data-pick-sheet style="max-height:88dvh;overflow:hidden">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Ajouter un exercice" data-stop data-pick-sheet style="height:88dvh;max-height:88dvh;overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <h2 style="font-size:1.375rem">Ajouter</h2>
         <button class="btn sm" data-act="sheet-close">Terminé</button>
