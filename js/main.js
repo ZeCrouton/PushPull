@@ -2,7 +2,7 @@
 
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
 import { generate, weekInfo, forWeek, alternatives, swap, addPref, BLOCK_WEEKS } from './engine.js';
-import { hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
+import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
 import { EXERCISE } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
@@ -929,7 +929,9 @@ function stylePreview(id) {
 
 // ---------- Séances créées par l'utilisateur ----------
 
-const planOf = (session) => ({ name: session.name, day: session.day, items: session.exercises.map((e) => ({ id: e.id, sets: e.sets })) });
+// Exercice tel qu'enregistré : répétitions et charge seulement si l'utilisateur les a réglées.
+const itemOf = (x) => ({ id: x.id, sets: x.sets, ...(x.reps && { reps: x.reps }), ...(x.kg && { kg: x.kg }) });
+const planOf = (session) => ({ name: session.name, day: session.day, items: session.exercises.map(itemOf) });
 
 function initBuilder(mode) {
   if (ui.builder?.mode === mode) return;
@@ -967,6 +969,15 @@ function builderItems(pl, i) {
         const ex = EXERCISE[it.id];
         const c = ctxCat.get(it.id);
         const e = built.exercises[j];
+        const plan = prescribe(e, state.log, { profile: state.profile });
+        const sec = e.unit === 'sec';
+        const row = (key, label, value) => `
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="small muted" style="flex:1">${label}</span>
+            <button class="icon-btn" data-act="b-val-step" data-key="${key}" data-j="${j}" data-dir="-1" aria-label="${label} : moins" style="width:40px;height:40px;font-size:1.25rem">−</button>
+            <input class="input" type="text" inputmode="${key === 'kg' ? 'decimal' : 'numeric'}" data-b-val="${key}" data-j="${j}" value="${String(value).replace('.', ',')}" placeholder="—" aria-label="${label}, ${esc(ex.name)}" style="width:76px;min-height:40px;padding:0 6px;text-align:center;flex:none">
+            <button class="icon-btn" data-act="b-val-step" data-key="${key}" data-j="${j}" data-dir="1" aria-label="${label} : plus" style="width:40px;height:40px;font-size:1.25rem">+</button>
+          </div>`;
         return `
         <article class="ex" style="gap:8px">
           <div class="ex-head">
@@ -985,10 +996,12 @@ function builderItems(pl, i) {
             <button class="icon-btn" data-act="b-sets" data-j="${j}" data-dir="-1" aria-label="Une série de moins" style="width:40px;height:40px;font-size:1.25rem" ${it.sets <= 1 ? 'disabled' : ''}>−</button>
             <b style="min-width:58px;text-align:center;white-space:nowrap">${plural(it.sets, 'série')}</b>
             <button class="icon-btn" data-act="b-sets" data-j="${j}" data-dir="1" aria-label="Une série de plus" style="width:40px;height:40px;font-size:1.25rem" ${it.sets >= 8 ? 'disabled' : ''}>+</button>
-            <span class="small muted" style="flex:1;white-space:nowrap">${e ? `${e.min === e.max ? e.min : `${e.min}–${e.max}`}${e.unit === 'sec' ? ' s' : ' rép.'}` : ''}</span>
+            <span class="grow"></span>
             <button class="icon-btn" data-act="b-move" data-j="${j}" data-dir="-1" aria-label="Monter" style="width:40px;height:40px;transform:rotate(90deg)" ${j ? '' : 'disabled'}>${icon.back(16)}</button>
             <button class="icon-btn" data-act="b-move" data-j="${j}" data-dir="1" aria-label="Descendre" style="width:40px;height:40px;transform:rotate(90deg)" ${j < pl.items.length - 1 ? '' : 'disabled'}>${icon.next(16)}</button>
           </div>
+          ${row('reps', sec ? 'Secondes' : 'Répétitions', plan.reps)}
+          ${hasLoad(ex) ? row('kg', perDumbbell(ex) ? 'Charge (kg par haltère)' : 'Charge (kg)', plan.kg) : ''}
         </article>`;
       }).join('')}
     </div>
@@ -1485,6 +1498,20 @@ const actions = {
     render({ overlay: false });
   },
   'b-sets': (el) => { const it = ui.builder.sessions[ui.builder.cur].items[Number(el.dataset.j)]; it.sets = Math.max(1, Math.min(8, it.sets + Number(el.dataset.dir))); render(); },
+  'b-val-step': (el) => {
+    const it = ui.builder.sessions[ui.builder.cur].items[Number(el.dataset.j)];
+    const ex = EXERCISE[it.id];
+    const key = el.dataset.key, dir = Number(el.dataset.dir);
+    const item = builtOf(ui.builder.sessions[ui.builder.cur], ui.builder.cur).exercises[Number(el.dataset.j)];
+    const now = Number(prescribe(item, state.log, { profile: state.profile })[key]) || 0;
+    if (key === 'reps') {
+      const step = item.unit === 'sec' ? 5 : 1;
+      it.reps = Math.max(1, Math.min(item.unit === 'sec' ? 600 : 100, now + dir * step));
+    } else {
+      it.kg = Math.min(500, roundLoad(ex, now ? now + dir * increment(ex) : 0));
+    }
+    render();
+  },
   'b-move': (el) => {
     const items = ui.builder.sessions[ui.builder.cur].items;
     const j = Number(el.dataset.j), k = j + Number(el.dataset.dir);
@@ -1520,13 +1547,13 @@ const actions = {
     const B = ui.builder;
     if (B.mode === 'jour') {
       const pl = B.sessions[0];
-      state.customDay = { date: todayISO(), name: pl.name, items: pl.items.map((x) => ({ id: x.id, sets: x.sets })) };
+      state.customDay = { date: todayISO(), name: pl.name, items: pl.items.map(itemOf) };
       persist();
       ui.builder = null;
       go('#/seance/j0');
       toast('Ta séance du jour est prête');
     } else {
-      const sessions = B.sessions.filter((x) => x.items.length).sort((a, b) => a.day - b.day).map((x) => ({ name: x.name, day: x.day, items: x.items.map((i) => ({ id: i.id, sets: i.sets })) }));
+      const sessions = B.sessions.filter((x) => x.items.length).sort((a, b) => a.day - b.day).map((x) => ({ name: x.name, day: x.day, items: x.items.map(itemOf) }));
       state.customWeek = { active: true, createdAt: new Date().toISOString(), sessions };
       persist();
       ui.builder = null;
@@ -1560,7 +1587,7 @@ const actions = {
     if (keep) {
       if (plan) {
         const it = plan.items.find((x) => x.id === planned);
-        if (it) it.id = newId;
+        if (it) { it.id = newId; delete it.reps; delete it.kg; }
       } else {
         state.profile.remplacements = addPref(state.profile.remplacements, planned, newId);
       }
@@ -1895,6 +1922,14 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => {
   const el = e.target;
   if (el.matches('[data-builder-name]') && ui.builder) ui.builder.sessions[ui.builder.cur].name = el.value;
+  if (el.matches('[data-b-val]') && ui.builder) {
+    // Saisie libre ; champ vidé = retour à la suggestion de l'app.
+    const it = ui.builder.sessions[ui.builder.cur].items[Number(el.dataset.j)];
+    const key = el.dataset.bVal;
+    const n = Number(el.value.replace(',', '.').replace(/[^0-9.]/g, ''));
+    if (n > 0) it[key] = key === 'kg' ? Math.min(500, n) : Math.max(1, Math.min(600, Math.round(n)));
+    else delete it[key];
+  }
   if (el.matches('[data-pick-search]') && ui.pick) {
     ui.pick.q = el.value.trim();
     document.querySelectorAll('[data-act="b-pick"]').forEach((b) => { b.hidden = !matches(b.dataset.name, ui.pick.q); });

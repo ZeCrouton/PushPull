@@ -35,7 +35,11 @@ export function buildSession(profile, plan, id) {
   const ctx = context(profile);
   const exercises = (plan.items || [])
     .filter((it) => EXERCISE[it.id])
-    .map((it) => prescription(EXERCISE[it.id], Math.max(1, Math.min(8, Number(it.sets) || 3)), EXERCISE[it.id].m, ctx));
+    .map((it) => ({
+      ...prescription(EXERCISE[it.id], Math.max(1, Math.min(8, Number(it.sets) || 3)), EXERCISE[it.id].m, ctx),
+      ...(Number(it.reps) > 0 && { reps: Number(it.reps) }),
+      ...(Number(it.kg) > 0 && { kg: Number(it.kg) })
+    }));
   const focus = [...new Set(exercises.map((e) => e.muscle))];
   const s = { id, key: 'C', custom: true, name: plan.name || 'Ma séance', day: plan.day ?? 0, focus, exercises };
   s.minutes = exercises.length ? estimate(s) : 0;

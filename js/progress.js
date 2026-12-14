@@ -168,6 +168,10 @@ export function prescribe(item, log, { profile, rir = 2, deload = false }) {
     out.text = `Tes ${gearOf(ex).includes('halteres') ? 'haltères' : 'kettlebells'} vont jusqu'à ${fmtKg(cap)} kg : vise le haut de la fourchette, ralentis la descente (3 s) et marque une pause en bas.`;
     out.capped = true;
   }
+  // Réglages choisis par l'utilisateur dans ses séances : ils priment sur la suggestion.
+  if (item.reps) out.reps = item.reps;
+  if (loaded && item.kg) out.kg = item.kg;
+  if (item.reps || (loaded && item.kg)) { out.text = 'Réglage choisi dans ta séance.'; out.up = false; out.capped = false; }
   out.warmup = warmupFor(item, out.kg);
   return out;
 }
