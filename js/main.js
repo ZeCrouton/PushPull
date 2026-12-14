@@ -559,7 +559,7 @@ function viewProgress() {
     const unit = records.find((r) => r.id === selected)?.unit;
     const first = pts[0].value, lastV = pts[pts.length - 1].value;
     const diff = lastV - first;
-    const what = loaded ? 'Charge max estimée' : unit === 'sec' ? 'Meilleure tenue' : 'Meilleure série';
+    const what = loaded ? 'Max théorique sur 1 répétition' : unit === 'sec' ? 'Meilleure tenue' : 'Meilleure série';
     curve = `
     <p class="group-title">Courbe par exercice</p>
     <div class="card flat">
@@ -573,7 +573,7 @@ function viewProgress() {
       </div>
       ${lineChart(pts, { unit, loaded })}
       <p class="small muted" data-readout aria-live="polite">${pts.length > 1 ? 'Touche un point pour voir sa valeur.' : 'Fais cet exercice encore une fois pour voir ta courbe.'}</p>
-      ${loaded ? '<p class="small muted">Charge max estimée à partir de tes séries (formule d’Epley), sans avoir à tester ton maximum.</p>' : ''}
+      ${loaded ? '<p class="small muted">Le max théorique est le poids que tu pourrais sans doute soulever une seule fois. L’app le calcule à partir de tes séries : tu ne l’as pas soulevé et tu n’as pas à l’essayer. Il sert à voir si tu progresses.</p>' : ''}
       <details><summary class="small muted" style="cursor:pointer">Voir les valeurs</summary>
         <div class="list" style="margin-top:8px">${entriesFor(state.log, selected).slice().reverse().map((e) => `<div class="row"><span class="lbl small">${esc(new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}</span><span class="val">${esc(formatSets(e.sets, loaded, unit))}</span></div>`).join('')}</div>
       </details>
@@ -597,8 +597,8 @@ function viewProgress() {
     ${records.length ? `<p class="group-title">Records</p>
     <div class="list">${records.slice(0, 8).map((r) => `
       <button class="row" data-act="chart-pick" data-id="${r.id}">
-        <span class="lbl">${esc(r.name)}<br><span class="small muted">${esc(new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span></span>
-        <span class="val">${r.loaded ? `${fmtKg(Math.round(r.score))} kg est.` : `${Math.round(r.score)}${r.unit === 'sec' ? ' s' : ' rép.'}`}</span>
+        <span class="lbl">${esc(r.name)}<br><span class="small muted">${esc(new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}${r.loaded ? ` · max théorique : ${Math.round(r.score)} kg` : ''}</span></span>
+        <span class="val">${r.loaded ? `${fmtKg(r.top.kg)} kg × ${r.top.reps}` : `${Math.round(r.score)}${r.unit === 'sec' ? ' s' : ' rép.'}`}</span>
       </button>`).join('')}</div>` : ''}
     <p class="group-title">Historique</p>
     ${log.length ? `<div class="list">${log.slice(0, 30).map((l) => `
@@ -829,7 +829,7 @@ function viewSummary() {
       <div class="stat"><b>${vol ? vol.toLocaleString('fr-FR') : '—'}</b><span>kg soulevés</span></div>
     </div>
     ${prs.length ? `<p class="group-title">Nouveaux records</p>
-    <div class="list">${prs.map((r) => `<div class="row"><span style="color:var(--accent-text)">${icon.star(16)}</span><span class="lbl">${esc(r.name)}</span><span class="val">${r.loaded ? `${fmtKg(Math.round(r.before))} → <b style="color:var(--text)">${fmtKg(Math.round(r.now))} kg</b> est.` : `${Math.round(r.before)} → <b style="color:var(--text)">${Math.round(r.now)}</b>`}</span></div>`).join('')}</div>` : ''}
+    <div class="list">${prs.map((r) => `<div class="row"><span style="color:var(--accent-text)">${icon.star(16)}</span><span class="lbl">${esc(r.name)}</span><span class="val">${r.loaded ? `<span class="small">max théorique</span><br>${Math.round(r.before)} → <b style="color:var(--text)">${Math.round(r.now)} kg</b>` : `${Math.round(r.before)} → <b style="color:var(--text)">${Math.round(r.now)}</b>`}</span></div>`).join('')}</div>` : ''}
     ${coach(prs.length ? `Incroyable ! ${plural(prs.length, 'nouveau record', 'nouveaux records')} aujourd’hui. Repose-toi bien, la suite au prochain épisode.` : 'Belle séance ! Chaque épisode te rapproche de ton objectif. Repose-toi bien.', 'wow')}
     <p class="group-title">Détail</p>
     <div class="list">${entry.exercises.map((e) => `<div class="row"><span class="lbl">${esc(EXERCISE[e.id]?.name || e.id)}</span><span class="val">${esc(formatSets(e.sets, hasLoad(EXERCISE[e.id]), e.unit))}</span></div>`).join('')}</div>
@@ -935,7 +935,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.6</b>
+      <b>PushPull · version 1.8.7</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>

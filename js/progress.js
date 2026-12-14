@@ -226,7 +226,7 @@ export function bests(log) {
       if (!ex || !e.sets.length) continue;
       const s = score(ex, e.sets);
       if (!s) continue;
-      if (!map[e.id] || s > map[e.id].score) map[e.id] = { id: e.id, name: ex.name, score: s, date: l.date, loaded: usesKg(ex, e.sets), unit: e.unit };
+      if (!map[e.id] || s > map[e.id].score) map[e.id] = { id: e.id, name: ex.name, score: s, top: e.sets.reduce((a, b) => (e1rm(b.kg, b.reps) > e1rm(a.kg, a.reps) ? b : a)), date: l.date, loaded: usesKg(ex, e.sets), unit: e.unit };
     }
   }
   return Object.values(map).sort((a, b) => b.date.localeCompare(a.date));
