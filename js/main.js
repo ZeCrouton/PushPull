@@ -314,7 +314,7 @@ function viewHome() {
         return `<div class="d"><span aria-hidden="true">${d}</span><span class="b ${cls}" role="img" aria-label="${label}">${doneDays.has(i) ? icon.check(16) : ''}</span></div>`;
       }).join('')}
     </div>
-    ${doneToday ? `<div class="notice ok" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px"><span><b>Bien joué, séance faite aujourd’hui.</b> Récupère bien.</span><button class="btn sm soft" data-act="undo-ask" data-idx="${state.log.indexOf(doneToday)}">Annuler</button></div>` : ''}
+    ${doneToday ? `<div class="notice ok" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px"><span><b>Bien joué, séance faite aujourd’hui.</b> Récupère bien.</span><button class="btn sm soft" data-act="undo-ask" data-idx="${state.log.indexOf(doneToday)}">Supprimer la séance</button></div>` : ''}
     <h2 class="sec-title">Ma séance</h2>
     <div class="card hero">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -467,7 +467,7 @@ function viewSession(id) {
       </article>`;
     }).join('')}
     <div class="footer">
-      ${doneToday ? `<div class="notice ok" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px"><span><b>Séance validée aujourd’hui.</b> Bravo !</span><button class="btn sm soft" data-act="undo-ask" data-idx="${state.log.findIndex((l) => l.date === todayISO() && l.session === id)}">Annuler</button></div>` : ''}
+      ${doneToday ? `<div class="notice ok" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px"><span><b>Séance validée aujourd’hui.</b> Bravo !</span><button class="btn sm soft" data-act="undo-ask" data-idx="${state.log.findIndex((l) => l.date === todayISO() && l.session === id)}">Supprimer la séance</button></div>` : ''}
       <button class="btn" data-act="live-start" data-s="${id}">${icon.play(18)} ${state.live?.sessionId === id ? 'Reprendre la séance' : styleId() === 'original' ? 'Démarrer la séance guidée' : T('start')}</button>
       ${doneToday ? '' : `<button class="btn ghost" data-act="done" data-s="${id}">Marquer comme faite, sans détail</button>`}
     </div>
@@ -837,7 +837,7 @@ function viewSummary() {
     <div class="footer">
       <a class="btn" href="#/accueil">${T('back')}</a>
       <a class="btn ghost" href="#/progres">Voir mes progrès</a>
-      <button class="btn ghost" data-act="undo-ask" data-idx="${state.log.indexOf(entry)}" style="font-size:0.875rem;color:var(--muted)">Annuler l’enregistrement de cette séance</button>
+      <button class="btn ghost" data-act="undo-ask" data-idx="${state.log.indexOf(entry)}" style="font-size:0.875rem;color:var(--muted)">Supprimer cette séance de l’historique</button>
     </div>
   </main>`;
 }
@@ -935,7 +935,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.7</b>
+      <b>PushPull · version 1.8.8</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1921,7 +1921,14 @@ async function keepAwake(on) {
     } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
   } catch { wakeLock = null; }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(route().name === 'go'); tick(); } });
+// Appli restée ouverte après minuit : on redessine pour ne pas afficher « aujourd'hui » avec la date de la veille.
+let shownDay = todayISO();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (shownDay !== todayISO()) { shownDay = todayISO(); render(); }
+  keepAwake(route().name === 'go');
+  tick();
+});
 
 function setAccent(color) {
   if (!isHex(color)) return;
