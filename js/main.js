@@ -539,6 +539,46 @@ function finisher() {
   return c === 'corde_sauter' ? 'Corde à sauter : 30 s rapide, 30 s de repos, 8 tours.' : `${CARDIO_NAME[c][0].toUpperCase() + CARDIO_NAME[c].slice(1)} : 30 s vite, 30 s lentement, 8 tours.`;
 }
 
+// Séance passée : consulter et corriger ce qui a été noté.
+function viewLogEntry(i) {
+  const l = state.log[i];
+  if (!l) return viewMissing();
+  const date = new Date(l.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const field = (e, k, key, value, label, mode) => `<input class="input" type="text" inputmode="${mode}" data-log="${key}" data-i="${i}" data-e="${e}" data-k="${k}" value="${value ? String(value).replace('.', ',') : ''}" placeholder="0" aria-label="${label}" style="width:76px;min-height:44px;padding:0 6px;text-align:center;flex:none">`;
+  return `
+  <main class="screen">
+    <div class="topbar"><a class="icon-btn" href="#/progres" aria-label="Retour">${icon.back(20)}</a></div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <p class="kicker">${esc(date)}</p>
+      <h1 class="title">${esc(l.name)}</h1>
+    </div>
+    ${l.exercises?.length ? '<p class="small muted">Pour corriger, touche un chiffre. C’est enregistré tout de suite.</p>' : '<p class="muted">Séance marquée comme faite, sans détail : il n’y a rien à modifier.</p>'}
+    ${(l.exercises || []).map((x, e) => {
+      const ex = EXERCISE[x.id];
+      const loaded = ex && hasLoad(ex);
+      return `
+      <article class="ex" style="gap:8px">
+        <span class="ex-name">${esc(ex?.name || x.id)}</span>
+        ${x.sets.map((s, k) => `
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="small muted" style="flex:1;white-space:nowrap">Série ${k + 1}</span>
+          ${loaded ? `${field(e, k, 'kg', s.kg, `Série ${k + 1}, charge en kg`, 'decimal')}<span class="small muted">kg</span>` : ''}
+          ${field(e, k, 'reps', s.reps, `Série ${k + 1}, ${x.unit === 'sec' ? 'secondes' : 'répétitions'}`, 'numeric')}<span class="small muted">${x.unit === 'sec' ? 's' : 'rép.'}</span>
+        </div>`).join('')}
+        <div style="display:flex;gap:8px">
+          <button class="btn sm soft" data-act="log-set-add" data-i="${i}" data-e="${e}">+ Ajouter une série</button>
+          ${x.sets.length > 1 ? `<button class="btn sm ghost" data-act="log-set-remove" data-i="${i}" data-e="${e}">Retirer la dernière</button>` : ''}
+        </div>
+      </article>`;
+    }).join('')}
+    <div class="grow"></div>
+    <div class="footer">
+      <a class="btn" href="#/progres">Terminé</a>
+      <button class="btn ghost" data-act="undo-ask" data-idx="${i}">Supprimer la séance</button>
+    </div>
+  </main>`;
+}
+
 function viewProgress() {
   const log = [...state.log].sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
   const now = new Date();
@@ -602,7 +642,7 @@ function viewProgress() {
       </button>`).join('')}</div>` : ''}
     <p class="group-title">Historique</p>
     ${log.length ? `<div class="list">${log.slice(0, 30).map((l) => `
-      <div class="row"><span class="lbl">${esc(l.name)}<br><span class="small muted">${esc(fmt(l.date))}${l.exercises ? ` · ${plural(totalSets(l), 'série')}${totalVolume(l) ? ` · ${Math.round(totalVolume(l)).toLocaleString('fr-FR')} kg` : ''}` : ''}</span></span>
+      <div class="row"><a class="lbl" href="#/journal/${state.log.indexOf(l)}" style="color:inherit;text-decoration:none">${esc(l.name)}<br><span class="small muted">${esc(fmt(l.date))}${l.exercises ? ` · ${plural(totalSets(l), 'série')}${totalVolume(l) ? ` · ${Math.round(totalVolume(l)).toLocaleString('fr-FR')} kg` : ''}` : ''}</span><br><span class="small" style="color:var(--accent-text)">${l.exercises ? 'Voir et modifier' : 'Voir'} ›</span></a>
         <button class="icon-btn" data-act="undo-ask" data-idx="${state.log.indexOf(l)}" aria-label="Supprimer ${esc(l.name)} du ${esc(fmt(l.date))}" style="width:40px;height:40px">${icon.trash(16)}</button></div>`).join('')}</div>`
       : '<p class="muted">Aucune séance validée pour l’instant. La première est la plus importante !</p>'}
   </main>
@@ -935,7 +975,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.8</b>
+      <b>PushPull · version 1.8.9</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1365,6 +1405,7 @@ function render(opts = {}) {
     case 'programme': html = viewProgram(); break;
     case 'seance': html = viewSession(r.arg); break;
     case 'progres': html = viewProgress(); break;
+    case 'journal': html = viewLogEntry(Number(r.arg)); break;
     case 'go':
       if (!state.live) { location.replace('#/accueil'); return; }
       resumeLive();
@@ -1765,8 +1806,20 @@ const actions = {
     ui.sheet = null;
     ui.summary = null;
     persist();
-    if (route().name === 'bilan') go('#/accueil'); else render();
+    if (route().name === 'bilan') go('#/accueil'); else if (route().name === 'journal') go('#/progres'); else render();
     toast('Séance supprimée');
+  },
+  'log-set-add': (el) => {
+    const x = state.log[Number(el.dataset.i)].exercises[Number(el.dataset.e)];
+    x.sets.push({ ...x.sets[x.sets.length - 1] });
+    persist();
+    render();
+  },
+  'log-set-remove': (el) => {
+    const x = state.log[Number(el.dataset.i)].exercises[Number(el.dataset.e)];
+    if (x.sets.length > 1) x.sets.pop();
+    persist();
+    render();
   },
   'live-pause': () => { state.live.pausedAt = Date.now(); persist(); ui.sheet = null; drawOverlay(); go('#/accueil'); },
   'live-abandon': () => {
@@ -1957,6 +2010,14 @@ document.addEventListener('input', (e) => {
     const n = Number(el.value.replace(',', '.').replace(/[^0-9.]/g, ''));
     if (n > 0) it[key] = key === 'kg' ? Math.min(500, n) : Math.max(1, Math.min(600, Math.round(n)));
     else delete it[key];
+  }
+  if (el.dataset.log) {
+    const set = state.log[Number(el.dataset.i)]?.exercises[Number(el.dataset.e)]?.sets[Number(el.dataset.k)];
+    if (set) {
+      const n = Number(el.value.replace(',', '.').replace(/[^0-9.]/g, '')) || 0;
+      set[el.dataset.log] = el.dataset.log === 'kg' ? Math.min(500, n) : Math.min(600, Math.round(n));
+      persist();
+    }
   }
   if (el.matches('[data-pick-search]') && ui.pick) {
     ui.pick.q = el.value.trim();
