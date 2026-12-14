@@ -430,10 +430,13 @@ function viewSession(id) {
       <b>Effort : garde ${s.rir} répétition${s.rir > 1 ? 's' : ''} en réserve</b>
       <span class="small muted">Arrête chaque série quand tu sens qu’il te reste encore ${s.rir} répétition${s.rir > 1 ? 's' : ''} propre${s.rir > 1 ? 's' : ''}. Quand tu fais le haut de la fourchette sur toutes les séries, augmente la charge.</span>
     </div>
-    <div class="card flat" style="gap:6px">
+    ${state.settings.warmup === false
+      ? '<button class="btn sm ghost" data-act="setting-toggle" data-key="warmup" style="align-self:flex-start">Réafficher l’échauffement</button>'
+      : `<div class="card flat" style="gap:6px">
       <b>Échauffement · 8 min</b>
       <span class="small muted">${esc(cardioWarmup())}</span>
-    </div>
+      <button class="btn sm soft" data-act="setting-toggle" data-key="warmup" style="align-self:flex-start">Supprimer l’échauffement</button>
+    </div>`}
     ${finisher() ? `<div class="card flat" style="gap:6px"><b>Finisher (facultatif) · 8 min</b><span class="small muted">${esc(finisher())}</span></div>` : ''}
     ${s.exercises.map((e, i) => {
       const ex = EXERCISE[e.id];
@@ -454,7 +457,7 @@ function viewSession(id) {
           <span class="presc">${esc(planLine(e, plan))}</span>
           <span class="small muted">repos ${e.rest >= 120 ? `${Math.floor(e.rest / 60)} min${e.rest % 60 ? ` ${e.rest % 60}` : ''}` : `${e.rest} s`}</span>
         </div>
-        ${plan.warmup.length ? `<span class="small"><b>Échauffement :</b> ${plan.warmup.map((w) => `${fmtKg(w.kg)} kg × ${w.reps}`).join(', ')}</span>` : ''}
+        ${plan.warmup.length && state.settings.warmup !== false ? `<span class="small"><b>Échauffement avant tes ${e.sets} séries :</b> ${plan.warmup.map((w) => `${fmtKg(w.kg)} kg × ${w.reps}`).join(', ')}</span>` : ''}
         <span class="small muted">${esc(plan.text)}</span>
         <ul class="cues">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
         <button class="btn sm soft" style="align-self:flex-start" data-act="swap-open" data-s="${id}" data-i="${i}">${icon.swap(16)} Remplacer</button>
@@ -735,7 +738,7 @@ function liveWork(L) {
       ${loaded ? stepper('kg', 'load-step', perDumbbell(ex) ? 'kg par haltère' : 'kg', set.kg.replace('.', ','), `Diminuer la charge de ${fmtKg(item.plan.step)} kg`, `Augmenter la charge de ${fmtKg(item.plan.step)} kg`) : ''}
       ${stepper('reps', 'reps-step', sec ? 'secondes' : 'répétitions', set.reps, sec ? '5 secondes de moins' : 'Une répétition de moins', sec ? '5 secondes de plus' : 'Une répétition de plus')}
       <span class="small muted" style="text-align:center">Garde ${L.rir} rép. en réserve</span>
-      ${!started && item.plan.warmup.length ? `<span class="small" style="text-align:center"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
+      ${!started && item.plan.warmup.length && state.settings.warmup !== false ? `<span class="small" style="text-align:center"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
     </div>` : `<div class="notice ok"><span><b>Toutes les séries sont faites.</b></span></div>`}
     ${set && !started ? `${coach(tip, item.plan.up ? 'wow' : 'smile')}<p class="small muted hide-bd">${esc(tip)}</p>` : ''}
     ${doneRows ? `<div class="list">${doneRows}</div>` : ''}
@@ -917,6 +920,7 @@ function viewSettings() {
     <p class="group-title">Séance guidée</p>
     <div class="list">
       <button class="row" data-act="setting-toggle" data-key="sound" aria-pressed="${state.settings.sound !== false}"><span class="lbl">Bip en fin de repos</span><span class="switch" aria-hidden="true"></span></button>
+      <button class="row" data-act="setting-toggle" data-key="warmup" aria-pressed="${state.settings.warmup !== false}"><span class="lbl">Afficher l’échauffement</span><span class="switch" aria-hidden="true"></span></button>
       <button class="row" data-act="setting-toggle" data-key="vibrate" aria-pressed="${state.settings.vibrate !== false}"><span class="lbl">Vibration en fin de repos</span><span class="switch" aria-hidden="true"></span></button>
     </div>
     <p class="group-title">Mes données</p>
@@ -928,7 +932,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.5</b>
+      <b>PushPull · version 1.8.6</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
