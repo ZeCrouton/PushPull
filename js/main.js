@@ -251,6 +251,19 @@ function sessionForToday() {
   return { todays, doneToday, next };
 }
 
+// Séances de cette semaine dont le jour est passé sans avoir été faites (ni remplacées ce jour-là).
+function missedSessions() {
+  const today = weekdayIndex();
+  const done = sessionsThisWeek();
+  const monday = mondayOf();
+  return prog().sessions.filter((s) => {
+    if (s.day >= today || done.some((l) => l.session === s.id || weekdayIndex(new Date(l.date + 'T12:00')) === s.day)) return false;
+    // Rien à rattraper avant le début du programme.
+    const date = new Date(monday); date.setDate(date.getDate() + s.day); date.setHours(23, 59);
+    return !state.startDate || date >= new Date(state.startDate);
+  }).sort((a, b) => a.day - b.day);
+}
+
 function viewEmpty(tab) {
   return `
   <main class="screen with-nav">
@@ -315,6 +328,7 @@ function viewHome() {
       </div>
       ${isToday ? `<button class="btn" data-act="live-start" data-s="${focus.id}">${icon.play(18)} ${T('start')}</button><a class="btn ghost" href="#/seance/${focus.id}" style="min-height:44px">Voir le détail</a>` : `<a class="btn" href="#/seance/${focus.id}">Voir la séance</a>`}
     </div>
+    ${doneToday || state.live ? '' : missedSessions().map((x) => `<a class="btn soft" href="#/seance/${x.id}">Rattraper : ${esc(x.name)} (${WEEKDAYS[x.day].toLowerCase()})</a>`).join('')}
     ${doneToday ? '' : `<a class="btn soft" href="#/creer/jour">${icon.edit(16)} ${dayCustom() ? 'Modifier ma séance du jour' : 'Créer ma propre séance du jour'}</a>`}
     <h2 class="sec-title">Mes chiffres</h2>
     <div class="grid3">
@@ -914,7 +928,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.4</b>
+      <b>PushPull · version 1.8.5</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
