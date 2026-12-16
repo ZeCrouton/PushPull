@@ -30,6 +30,33 @@ const floor = (x = 120, r = 95) => `<ellipse cx="${x}" cy="196" rx="${r}" ry="4"
 const barbell = (p) => dot(p, 18, '#23252B', `fill-opacity=".45" stroke="${METAL}" stroke-width="3.5"`) + dot(p, 10, 'none', 'stroke="#71717A" stroke-width="1.5"') + dot(p, 3.5, SHOE);
 const dumbbell = (p) => dot(p, 9.5, PAD, `stroke="${METAL}" stroke-width="2.5"`) + dot(p, 3, SHOE);
 const handle = (p) => dot(p, 4.5, METAL);
+// Papillon à ressort : deux boucles en mousse autour d'une charnière (le ressort ne résiste qu'à la fermeture).
+function wing(h, tip) {
+  const u = unit(h, tip), p = [u[1], -u[0]], l = dist(h, tip), pt = (d, s) => add(add(h, u, d), p, s).join(' ');
+  const path = (c, w) => `<path d="M${pt(7, 2.5)}L${pt(l - 6, 6.5)}Q${pt(l + 5, 0)} ${pt(l - 6, -6.5)}L${pt(7, -2.5)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return line([h, add(h, u, 9)], METAL, 2.5) + path(BG, 7) + path(PAD, 4.5);
+}
+const papillon = (h, a, b) => wing(h, a) + wing(h, b) + dot(h, 4.5, METAL);
+// Disque de glisse posé au sol, sous le pied.
+const slider = (x) => `<ellipse cx="${x}" cy="195" rx="13" ry="4" fill="${PAD}" stroke="${METAL}" stroke-width="2"/>`;
+// Ressort d'extenseur : zigzag entre deux poignées.
+function spring(a, b) {
+  const u = unit(a, b), p = [u[1], -u[0]], n = 18, at = (i) => add(mix(a, b, i / n), p, i < 2 || i > n - 2 ? 0 : i % 2 ? 4 : -4);
+  return line(Array.from({ length: n + 1 }, (_, i) => at(i)), METAL, 2);
+}
+// Barre à ressort : deux poignées, un ressort au milieu ; bow > 0 la plie vers le bas.
+function flexBar(a, b, bow) {
+  const d = `M${a.join(' ')}Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 + 2 * bow} ${b.join(' ')}`;
+  const path = (c, w, more = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${more}/>`;
+  return path(BG, 8) + path(METAL, 5) + path(SHOE, 8, 'pathLength="10" stroke-dasharray="0 3.4 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 9"')
+    + [[a, b], [b, a]].map(([p, q]) => line([p, add(p, unit(p, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 2 * bow]), 9)], PAD, 9)).join('');
+}
+// Bosu : demi-ballon posé au sol, sommet vers y = 177.
+const bosu = (x, r = 36) => `<path d="M${x - r} 193C${x - r} 172 ${x + r} 172 ${x + r} 193Z" fill="#6B7080"/><rect x="${x - r - 2}" y="191" width="${2 * r + 4}" height="5" rx="2" fill="${METAL}"/>`;
+// Petit ballon souple (pilates).
+const softBall = (p, r = 13) => dot(p, r, '#6B7080', `stroke="${METAL}" stroke-width="2.5"`);
+// Lest de cheville : manchon juste au-dessus du pied.
+const lest = (ankle, knee) => { const a = mix(ankle, knee, .08), b = mix(ankle, knee, .24); return line([a, b], METAL, 14) + line([a, b], PAD, 10); };
 
 /* ---------- Bonhomme de côté ---------- */
 // n = côté « ventre » (1 ou -1) : sert aux pectoraux, au visage et aux cheveux.
@@ -180,7 +207,19 @@ function benchFly(t) {
     + both((s) => fArm(mx(s, sh), mx(s, elbow), mx(s, hand)) + dumbbell(mx(s, hand)));
 }
 
+// Vu de face : les mains se rapprochent, la barre plie.
+function barChest(t) {
+  const hand = mix([31, 82], [9, 82], t), elbow = mix([46, 90], [31, 93], t);
+  return fStanding('', '', flexBar(mx(-1, hand), mx(1, hand), 30 * t) + both((s) => fArm(mx(s, [20, 64]), mx(s, elbow), mx(s, hand), .3)));
+}
+
 /* ---------- Les 18 exercices ---------- */
+// Vu de face : avant-bras le long des boucles, ils se rapprochent devant la poitrine.
+function flyPap(t) {
+  const h = [120, 100], a = (44 - 38 * t) * Math.PI / 180, tip = (s) => [120 + s * 36 * Math.sin(a), h[1] - 36 * Math.cos(a)];
+  return fStanding('', '', papillon(h, tip(-1), tip(1))
+    + both((s) => fArm(mx(s, [20, 64]), mx(s, mix([48, 80], [22, 88], t)), add(tip(s), [s * 5, 1]), .3)));
+}
 const smithRails = line([[92, 30], [92, 194]], FRAME, 5) + line([[52, 30], [132, 30]], FRAME, 5);
 const DEMOS = [
   ['dc_barre', 'Développé couché barre', (t) => flat(t, { prop: barbell })],
@@ -202,6 +241,9 @@ const DEMOS = [
   ['pompes_trx', 'Pompes aux sangles', (t) => pushup(t, { from: -50, to: -33, hand: (k) => mix([171, 98], [170, 108], k),
     front: (h) => strap([200, 0], h) })],
   ['dc_smith', 'Développé couché à la Smith', (t) => flat(t, { prop: barbell, vertical: true, back: smithRails })],
+  ['barre_pecs', 'Barre à ressort, pliée devant la poitrine', barChest],
+  ['bosu_pompes', 'Pompes sur Bosu', (t) => pushup(t, { from: -25, to: -9, hand: [170, 174], back: bosu(172) })],
+  ['pap_serrage', 'Serrage poitrine au papillon', flyPap],
 ];
 
 
@@ -237,6 +279,33 @@ const floor = (x = 120, r = 95) => `<ellipse cx="${x}" cy="196" rx="${r}" ry="4"
 const barbell = (p) => dot(p, 18, '#23252B', `fill-opacity=".45" stroke="${METAL}" stroke-width="3.5"`) + dot(p, 10, 'none', 'stroke="#71717A" stroke-width="1.5"') + dot(p, 3.5, SHOE);
 const dumbbell = (p) => dot(p, 9.5, PAD, `stroke="${METAL}" stroke-width="2.5"`) + dot(p, 3, SHOE);
 const handle = (p) => dot(p, 4.5, METAL);
+// Papillon à ressort : deux boucles en mousse autour d'une charnière (le ressort ne résiste qu'à la fermeture).
+function wing(h, tip) {
+  const u = unit(h, tip), p = [u[1], -u[0]], l = dist(h, tip), pt = (d, s) => add(add(h, u, d), p, s).join(' ');
+  const path = (c, w) => `<path d="M${pt(7, 2.5)}L${pt(l - 6, 6.5)}Q${pt(l + 5, 0)} ${pt(l - 6, -6.5)}L${pt(7, -2.5)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return line([h, add(h, u, 9)], METAL, 2.5) + path(BG, 7) + path(PAD, 4.5);
+}
+const papillon = (h, a, b) => wing(h, a) + wing(h, b) + dot(h, 4.5, METAL);
+// Disque de glisse posé au sol, sous le pied.
+const slider = (x) => `<ellipse cx="${x}" cy="195" rx="13" ry="4" fill="${PAD}" stroke="${METAL}" stroke-width="2"/>`;
+// Ressort d'extenseur : zigzag entre deux poignées.
+function spring(a, b) {
+  const u = unit(a, b), p = [u[1], -u[0]], n = 18, at = (i) => add(mix(a, b, i / n), p, i < 2 || i > n - 2 ? 0 : i % 2 ? 4 : -4);
+  return line(Array.from({ length: n + 1 }, (_, i) => at(i)), METAL, 2);
+}
+// Barre à ressort : deux poignées, un ressort au milieu ; bow > 0 la plie vers le bas.
+function flexBar(a, b, bow) {
+  const d = `M${a.join(' ')}Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 + 2 * bow} ${b.join(' ')}`;
+  const path = (c, w, more = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${more}/>`;
+  return path(BG, 8) + path(METAL, 5) + path(SHOE, 8, 'pathLength="10" stroke-dasharray="0 3.4 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 9"')
+    + [[a, b], [b, a]].map(([p, q]) => line([p, add(p, unit(p, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 2 * bow]), 9)], PAD, 9)).join('');
+}
+// Bosu : demi-ballon posé au sol, sommet vers y = 177.
+const bosu = (x, r = 36) => `<path d="M${x - r} 193C${x - r} 172 ${x + r} 172 ${x + r} 193Z" fill="#6B7080"/><rect x="${x - r - 2}" y="191" width="${2 * r + 4}" height="5" rx="2" fill="${METAL}"/>`;
+// Petit ballon souple (pilates).
+const softBall = (p, r = 13) => dot(p, r, '#6B7080', `stroke="${METAL}" stroke-width="2.5"`);
+// Lest de cheville : manchon juste au-dessus du pied.
+const lest = (ankle, knee) => { const a = mix(ankle, knee, .08), b = mix(ankle, knee, .24); return line([a, b], METAL, 14) + line([a, b], PAD, 10); };
 
 /* ---------- Bonhomme de côté ---------- */
 // n = côté « ventre » (1 ou -1) : sert aux pectoraux, au visage et aux cheveux.
@@ -387,6 +456,12 @@ function benchFly(t) {
     + both((s) => fArm(mx(s, sh), mx(s, elbow), mx(s, hand)) + dumbbell(mx(s, hand)));
 }
 
+// Vu de face : les mains se rapprochent, la barre plie.
+function barChest(t) {
+  const hand = mix([31, 82], [9, 82], t), elbow = mix([46, 90], [31, 93], t);
+  return fStanding('', '', flexBar(mx(-1, hand), mx(1, hand), 30 * t) + both((s) => fArm(mx(s, [20, 64]), mx(s, elbow), mx(s, hand), .3)));
+}
+
 /* ---------- Dos (16) ---------- */
 const back = (o) => side({ n: -1, mus: 'dos', ...o });
 const rod = (pts, w = 6, c = FRAME) => line(pts, c, w);
@@ -475,7 +550,25 @@ function pullover(t) {
   return back({ sh, hip, knee: joint(hip, [172, 185], 45, -1), ankle: [172, 185], elbow, hand, back: flatBench, front: dumbbell(hand), farLeg: [-12, -2] });
 }
 
+// Vu de face, sans les pecs rouges : le bras écrase le papillon contre le flanc.
+function flankPap(t) {
+  const sh = [140, 64], a = (44 - 34 * t) * Math.PI / 180, at = (p, l, r) => [p[0] + l * Math.sin(r), p[1] + l * Math.cos(r)];
+  const elbow = at(sh, 30, a), hand = at(elbow, 27, a - .05), h = [137, 76];
+  const lat = limb([132, 75], 5, [130, 96], 3, RED), idle = fArm([100, 64], [93, 92], [95, 119]);
+  return fStanding('', lat + idle, papillon(h, [140, 110], at(h, 33, a - .04)) + fArm(sh, elbow, hand)).replace(fChest, '');
+}
+
+// De la position bras en V au-dessus de la tête jusqu'aux mains à hauteur d'épaules, ressort derrière.
+function overPull(t) {
+  const hand = mix([24, 18], [68, 70], t), elbow = mix([30, 42], [44, 94], t);
+  const lats = [-1, 1].map((s) => limb([120 + s * 13, 72], 5.5, [120 + s * 10, 98], 3, RED)).join('');
+  const arms = [-1, 1].map((s) => fArm(mx(s, [20, 64]), mx(s, elbow), mx(s, hand)) + handle(mx(s, hand))).join('');
+  return fStanding(spring(mx(-1, hand), mx(1, hand)), lats + arms).replace(fChest, '');
+}
+
 const DEMOS = [
+  ['ext_tirage', 'Tirage derrière la tête à l’extenseur', overPull],
+  ['pap_flanc', 'Serrage bras contre le flanc au papillon', flankPap],
   ['tractions', 'Tractions', (t) => pull(t)],
   ['tractions_assistees', 'Tractions assistées à l’élastique', (t) => pull(t, { band: true })],
   ['tirage_vertical', 'Tirage vertical à la poulie', (t) => pulldown(t)],
@@ -527,6 +620,33 @@ const floor = (x = 120, r = 95) => `<ellipse cx="${x}" cy="196" rx="${r}" ry="4"
 const barbell = (p) => dot(p, 18, '#23252B', `fill-opacity=".45" stroke="${METAL}" stroke-width="3.5"`) + dot(p, 10, 'none', 'stroke="#71717A" stroke-width="1.5"') + dot(p, 3.5, SHOE);
 const dumbbell = (p) => dot(p, 9.5, PAD, `stroke="${METAL}" stroke-width="2.5"`) + dot(p, 3, SHOE);
 const handle = (p) => dot(p, 4.5, METAL);
+// Papillon à ressort : deux boucles en mousse autour d'une charnière (le ressort ne résiste qu'à la fermeture).
+function wing(h, tip) {
+  const u = unit(h, tip), p = [u[1], -u[0]], l = dist(h, tip), pt = (d, s) => add(add(h, u, d), p, s).join(' ');
+  const path = (c, w) => `<path d="M${pt(7, 2.5)}L${pt(l - 6, 6.5)}Q${pt(l + 5, 0)} ${pt(l - 6, -6.5)}L${pt(7, -2.5)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return line([h, add(h, u, 9)], METAL, 2.5) + path(BG, 7) + path(PAD, 4.5);
+}
+const papillon = (h, a, b) => wing(h, a) + wing(h, b) + dot(h, 4.5, METAL);
+// Disque de glisse posé au sol, sous le pied.
+const slider = (x) => `<ellipse cx="${x}" cy="195" rx="13" ry="4" fill="${PAD}" stroke="${METAL}" stroke-width="2"/>`;
+// Ressort d'extenseur : zigzag entre deux poignées.
+function spring(a, b) {
+  const u = unit(a, b), p = [u[1], -u[0]], n = 18, at = (i) => add(mix(a, b, i / n), p, i < 2 || i > n - 2 ? 0 : i % 2 ? 4 : -4);
+  return line(Array.from({ length: n + 1 }, (_, i) => at(i)), METAL, 2);
+}
+// Barre à ressort : deux poignées, un ressort au milieu ; bow > 0 la plie vers le bas.
+function flexBar(a, b, bow) {
+  const d = `M${a.join(' ')}Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 + 2 * bow} ${b.join(' ')}`;
+  const path = (c, w, more = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${more}/>`;
+  return path(BG, 8) + path(METAL, 5) + path(SHOE, 8, 'pathLength="10" stroke-dasharray="0 3.4 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 9"')
+    + [[a, b], [b, a]].map(([p, q]) => line([p, add(p, unit(p, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 2 * bow]), 9)], PAD, 9)).join('');
+}
+// Bosu : demi-ballon posé au sol, sommet vers y = 177.
+const bosu = (x, r = 36) => `<path d="M${x - r} 193C${x - r} 172 ${x + r} 172 ${x + r} 193Z" fill="#6B7080"/><rect x="${x - r - 2}" y="191" width="${2 * r + 4}" height="5" rx="2" fill="${METAL}"/>`;
+// Petit ballon souple (pilates).
+const softBall = (p, r = 13) => dot(p, r, '#6B7080', `stroke="${METAL}" stroke-width="2.5"`);
+// Lest de cheville : manchon juste au-dessus du pied.
+const lest = (ankle, knee) => { const a = mix(ankle, knee, .08), b = mix(ankle, knee, .24); return line([a, b], METAL, 14) + line([a, b], PAD, 10); };
 
 /* ---------- Bonhomme de côté ---------- */
 // n = côté « ventre » (1 ou -1) : sert aux pectoraux, au visage et aux cheveux.
@@ -677,6 +797,12 @@ function benchFly(t) {
     + both((s) => fArm(mx(s, sh), mx(s, elbow), mx(s, hand)) + dumbbell(mx(s, hand)));
 }
 
+// Vu de face : les mains se rapprochent, la barre plie.
+function barChest(t) {
+  const hand = mix([31, 82], [9, 82], t), elbow = mix([46, 90], [31, 93], t);
+  return fStanding('', '', flexBar(mx(-1, hand), mx(1, hand), 30 * t) + both((s) => fArm(mx(s, [20, 64]), mx(s, elbow), mx(s, hand), .3)));
+}
+
 /* ---------- Épaules (14) ---------- */
 // Deltoïde qui suit le bras.
 const delt = (sh, elbow) => limb(add(sh, [0, -1]), 6.8, mix(sh, elbow, .55), 3, RED);
@@ -783,7 +909,15 @@ function ytw(t) {
     + arms + dot([120, 44], 12, SHORTS);
 }
 
+// Bras tendus devant : on écarte l'extenseur à hauteur de poitrine.
+function chestPull(t) {
+  const hand = mix([14, 80], [76, 70], t), elbow = mix([27, 83], [48, 71], t);
+  const arms = [-1, 1].map((s) => fArm(mx(s, [20, 64]), mx(s, elbow), mx(s, hand), 1 - t) + delt(mx(s, [20, 64]), mx(s, elbow)) + handle(mx(s, hand))).join('');
+  return fStanding('', arms, spring(mx(-1, hand), mx(1, hand)));
+}
+
 const DEMOS = [
+  ['ext_ecarte', 'Écartement devant à l’extenseur', chestPull],
   ['ytw', 'Y-T-W allongé (vu de dessus)', ytw],
   ['dm_halteres', 'Développé militaire haltères', dbPress],
   ['dm_barre', 'Développé militaire barre', barPress],
@@ -833,6 +967,33 @@ const floor = (x = 120, r = 95) => `<ellipse cx="${x}" cy="196" rx="${r}" ry="4"
 const barbell = (p) => dot(p, 18, '#23252B', `fill-opacity=".45" stroke="${METAL}" stroke-width="3.5"`) + dot(p, 10, 'none', 'stroke="#71717A" stroke-width="1.5"') + dot(p, 3.5, SHOE);
 const dumbbell = (p) => dot(p, 9.5, PAD, `stroke="${METAL}" stroke-width="2.5"`) + dot(p, 3, SHOE);
 const handle = (p) => dot(p, 4.5, METAL);
+// Papillon à ressort : deux boucles en mousse autour d'une charnière (le ressort ne résiste qu'à la fermeture).
+function wing(h, tip) {
+  const u = unit(h, tip), p = [u[1], -u[0]], l = dist(h, tip), pt = (d, s) => add(add(h, u, d), p, s).join(' ');
+  const path = (c, w) => `<path d="M${pt(7, 2.5)}L${pt(l - 6, 6.5)}Q${pt(l + 5, 0)} ${pt(l - 6, -6.5)}L${pt(7, -2.5)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return line([h, add(h, u, 9)], METAL, 2.5) + path(BG, 7) + path(PAD, 4.5);
+}
+const papillon = (h, a, b) => wing(h, a) + wing(h, b) + dot(h, 4.5, METAL);
+// Disque de glisse posé au sol, sous le pied.
+const slider = (x) => `<ellipse cx="${x}" cy="195" rx="13" ry="4" fill="${PAD}" stroke="${METAL}" stroke-width="2"/>`;
+// Ressort d'extenseur : zigzag entre deux poignées.
+function spring(a, b) {
+  const u = unit(a, b), p = [u[1], -u[0]], n = 18, at = (i) => add(mix(a, b, i / n), p, i < 2 || i > n - 2 ? 0 : i % 2 ? 4 : -4);
+  return line(Array.from({ length: n + 1 }, (_, i) => at(i)), METAL, 2);
+}
+// Barre à ressort : deux poignées, un ressort au milieu ; bow > 0 la plie vers le bas.
+function flexBar(a, b, bow) {
+  const d = `M${a.join(' ')}Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 + 2 * bow} ${b.join(' ')}`;
+  const path = (c, w, more = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${more}/>`;
+  return path(BG, 8) + path(METAL, 5) + path(SHOE, 8, 'pathLength="10" stroke-dasharray="0 3.4 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 9"')
+    + [[a, b], [b, a]].map(([p, q]) => line([p, add(p, unit(p, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 2 * bow]), 9)], PAD, 9)).join('');
+}
+// Bosu : demi-ballon posé au sol, sommet vers y = 177.
+const bosu = (x, r = 36) => `<path d="M${x - r} 193C${x - r} 172 ${x + r} 172 ${x + r} 193Z" fill="#6B7080"/><rect x="${x - r - 2}" y="191" width="${2 * r + 4}" height="5" rx="2" fill="${METAL}"/>`;
+// Petit ballon souple (pilates).
+const softBall = (p, r = 13) => dot(p, r, '#6B7080', `stroke="${METAL}" stroke-width="2.5"`);
+// Lest de cheville : manchon juste au-dessus du pied.
+const lest = (ankle, knee) => { const a = mix(ankle, knee, .08), b = mix(ankle, knee, .24); return line([a, b], METAL, 14) + line([a, b], PAD, 10); };
 
 /* ---------- Bonhomme de côté ---------- */
 // n = côté « ventre » (1 ou -1) : sert aux pectoraux, au visage et aux cheveux.
@@ -983,6 +1144,12 @@ function benchFly(t) {
     + both((s) => fArm(mx(s, sh), mx(s, elbow), mx(s, hand)) + dumbbell(mx(s, hand)));
 }
 
+// Vu de face : les mains se rapprochent, la barre plie.
+function barChest(t) {
+  const hand = mix([31, 82], [9, 82], t), elbow = mix([46, 90], [31, 93], t);
+  return fStanding('', '', flexBar(mx(-1, hand), mx(1, hand), 30 * t) + both((s) => fArm(mx(s, [20, 64]), mx(s, elbow), mx(s, hand), .3)));
+}
+
 /* ---------- Bras (24) ---------- */
 let MUS = 'biceps';
 // Muscle du bras : biceps devant, triceps derrière, avant-bras sous le coude.
@@ -1018,6 +1185,7 @@ function curl(t, kind) {
   if (kind === 'marteau') o.front = hammer(a.elbow, a.hand);
   if (kind === 'kb') o.front = kettle(a.hand) + dot(a.hand, 4.5, SKIN);
   if (kind === 'poulie') { o.back = rod([[190, 194], [190, 150]]); o.front = line([pulley, a.hand], METAL, 1.8) + dot(pulley, 5, METAL) + handle(a.hand); }
+  if (kind === 'extenseur') o.front = spring([110, 193], a.hand) + handle(a.hand) + handle([110, 193]);
   if (kind === 'elastique') o.front = line([[110, 193], a.hand], BAND, 3.5) + handle(a.hand);
   return stand(o);
 }
@@ -1097,6 +1265,34 @@ function hang() {
     back: rod([[180, 196], [180, 22], hand]), front: dot(hand, 5.5, METAL) });
 }
 
+// Charnière au creux du coude : une boucle sur le bras, l'autre sur l'avant-bras.
+function curlPap(t) {
+  const a = fk(SH, 8, lerp(62, 145, t)), up = unit(a.elbow, a.sh), fo = unit(a.elbow, a.hand);
+  const h = add(a.elbow, unit([0, 0], add(up, fo)), 12);
+  return stand({ ...a, front: papillon(h, add(mix(a.elbow, a.sh, 1.1), [-up[1], up[0]], 12), add(add(a.hand, fo, 3), [fo[1], -fo[0]], 12)) });
+}
+
+// Pince tenue coude à 90°, avec une loupe sur la main : le geste est trop petit à l'échelle du corps.
+function grip(t) {
+  const a = fk(SH, 0, 90), c = [182, 78], w = lerp(19, 7, t), top = add(c, [0, -20]), l = add(c, [-w, 30]), r = add(c, [w, 30]);
+  const coil = dot(top, 7, 'none', `stroke="${METAL}" stroke-width="3"`);
+  const handles = [l, r].map((e) => line([top, mix(top, e, .35)], METAL, 3.5) + line([mix(top, e, .35), e], METAL, 9) + line([mix(top, e, .35), e], PAD, 5)).join('');
+  const palm = limb(add(mix(top, l, .45), [-9, 4]), 8, add(mix(top, l, .8), [-9, 8]), 7, SKIN);
+  const fingers = [.42, .58, .74].map((k) => limb(add(mix(top, l, k), [-8, 3]), 3.4, add(mix(top, r, k), [2, 0]), 3, SKIN)).join('');
+  const zoom = line([a.hand, add(c, [-30, 22])], METAL, 1) + dot(c, 37, BG, `stroke="${METAL}" stroke-width="2"`) + palm + coil + handles + fingers;
+  return stand({ ...a, front: line([add(a.hand, [-2, -8]), add(a.hand, [2, 8])], PAD, 6) + dot(a.hand, 5, SKIN) + zoom });
+}
+
+// Vu de face : coudes au corps, les mains descendent et plient la barre vers le haut.
+function barPush(t) {
+  const hand = mix([31, 88], [16, 117], t), elbow = [29, 92];
+  const arms = [-1, 1].map((s) => {
+    const sh = mx(s, [20, 64]), e = mx(s, elbow);
+    return fArm(sh, e, mx(s, hand)) + limb(add(mix(sh, e, .3), [s * 3, 0]), 4, add(mix(sh, e, .88), [s * 2, 0]), 3, RED);
+  }).join('');
+  return fStanding('', arms, flexBar(mx(-1, hand), mx(1, hand), -24 * t) + [-1, 1].map((s) => dot(mx(s, hand), 5, SKIN)).join(''));
+}
+
 const demo = (id, name, mus, fn) => [id, name, (t) => { MUS = mus; return fn(t); }];
 const DEMOS = [
   demo('dips_chaise', 'Dips sur une chaise', 'triceps', (t) => benchDip(t, true)),
@@ -1120,6 +1316,10 @@ const DEMOS = [
   demo('curl_kb', 'Curl kettlebell', 'biceps', (t) => curl(t, 'kb')),
   demo('curl_trx', 'Curl aux sangles', 'biceps', trxCurl),
   demo('curl_pupitre', 'Curl au pupitre', 'biceps', preacher),
+  demo('pap_curl', 'Curl au papillon (un bras)', 'biceps', curlPap),
+  demo('pince_serrage', 'Serrage de la pince', 'avantbras', grip),
+  demo('ext_curl', 'Curl à l’extenseur, pied sur la poignée', 'biceps', (t) => curl(t, 'extenseur')),
+  demo('barre_triceps', 'Barre à ressort, pliée vers le bas', 'triceps', barPush),
   demo('curl_poignets', 'Curl poignets haltères', 'avantbras', wristCurl),
   demo('farmer', 'Marche du fermier', 'avantbras', farmer),
   demo('suspension', 'Suspension à la barre (tenu, sans bouger)', 'avantbras', hang),
@@ -1158,6 +1358,33 @@ const floor = (x = 120, r = 95) => `<ellipse cx="${x}" cy="196" rx="${r}" ry="4"
 const barbell = (p) => dot(p, 18, '#23252B', `fill-opacity=".45" stroke="${METAL}" stroke-width="3.5"`) + dot(p, 10, 'none', 'stroke="#71717A" stroke-width="1.5"') + dot(p, 3.5, SHOE);
 const dumbbell = (p) => dot(p, 9.5, PAD, `stroke="${METAL}" stroke-width="2.5"`) + dot(p, 3, SHOE);
 const handle = (p) => dot(p, 4.5, METAL);
+// Papillon à ressort : deux boucles en mousse autour d'une charnière (le ressort ne résiste qu'à la fermeture).
+function wing(h, tip) {
+  const u = unit(h, tip), p = [u[1], -u[0]], l = dist(h, tip), pt = (d, s) => add(add(h, u, d), p, s).join(' ');
+  const path = (c, w) => `<path d="M${pt(7, 2.5)}L${pt(l - 6, 6.5)}Q${pt(l + 5, 0)} ${pt(l - 6, -6.5)}L${pt(7, -2.5)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return line([h, add(h, u, 9)], METAL, 2.5) + path(BG, 7) + path(PAD, 4.5);
+}
+const papillon = (h, a, b) => wing(h, a) + wing(h, b) + dot(h, 4.5, METAL);
+// Disque de glisse posé au sol, sous le pied.
+const slider = (x) => `<ellipse cx="${x}" cy="195" rx="13" ry="4" fill="${PAD}" stroke="${METAL}" stroke-width="2"/>`;
+// Ressort d'extenseur : zigzag entre deux poignées.
+function spring(a, b) {
+  const u = unit(a, b), p = [u[1], -u[0]], n = 18, at = (i) => add(mix(a, b, i / n), p, i < 2 || i > n - 2 ? 0 : i % 2 ? 4 : -4);
+  return line(Array.from({ length: n + 1 }, (_, i) => at(i)), METAL, 2);
+}
+// Barre à ressort : deux poignées, un ressort au milieu ; bow > 0 la plie vers le bas.
+function flexBar(a, b, bow) {
+  const d = `M${a.join(' ')}Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 + 2 * bow} ${b.join(' ')}`;
+  const path = (c, w, more = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${more}/>`;
+  return path(BG, 8) + path(METAL, 5) + path(SHOE, 8, 'pathLength="10" stroke-dasharray="0 3.4 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 9"')
+    + [[a, b], [b, a]].map(([p, q]) => line([p, add(p, unit(p, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 2 * bow]), 9)], PAD, 9)).join('');
+}
+// Bosu : demi-ballon posé au sol, sommet vers y = 177.
+const bosu = (x, r = 36) => `<path d="M${x - r} 193C${x - r} 172 ${x + r} 172 ${x + r} 193Z" fill="#6B7080"/><rect x="${x - r - 2}" y="191" width="${2 * r + 4}" height="5" rx="2" fill="${METAL}"/>`;
+// Petit ballon souple (pilates).
+const softBall = (p, r = 13) => dot(p, r, '#6B7080', `stroke="${METAL}" stroke-width="2.5"`);
+// Lest de cheville : manchon juste au-dessus du pied.
+const lest = (ankle, knee) => { const a = mix(ankle, knee, .08), b = mix(ankle, knee, .24); return line([a, b], METAL, 14) + line([a, b], PAD, 10); };
 
 /* ---------- Bonhomme de côté ---------- */
 // n = côté « ventre » (1 ou -1) : sert aux pectoraux, au visage et aux cheveux.
@@ -1308,6 +1535,12 @@ function benchFly(t) {
     + both((s) => fArm(mx(s, sh), mx(s, elbow), mx(s, hand)) + dumbbell(mx(s, hand)));
 }
 
+// Vu de face : les mains se rapprochent, la barre plie.
+function barChest(t) {
+  const hand = mix([31, 82], [9, 82], t), elbow = mix([46, 90], [31, 93], t);
+  return fStanding('', '', flexBar(mx(-1, hand), mx(1, hand), 30 * t) + both((s) => fArm(mx(s, [20, 64]), mx(s, elbow), mx(s, hand), .3)));
+}
+
 /* ---------- Abdos et lombaires (16) ---------- */
 const abs = (o) => side({ n: -1, mus: 'abdos', ...o });
 const low = (o) => side({ n: -1, mus: 'lombaires', ...o });
@@ -1380,6 +1613,35 @@ function cableCrunch(t) {
   return abs({ sh, hip, knee, ankle, toe: [-1, .2], hand, elbow, back: rod([[208, 194], [208, 8], top]),
     front: line([top, hand], METAL, 1.8) + dot(top, 5, METAL) + handle(hand), farLeg: [-6, -3] });
 }
+// Sur le dos, jambes tendues qui montent ensemble.
+function legRaise(t) {
+  const hip = [120, 180], sh = [68, 180], a = lerp(6, 78, t), knee = pol(hip, a, 42), ankle = pol(knee, a, 40);
+  return abs({ sh, hip, knee, ankle, toe: pol([0, 0], a + 60, 1), elbow: [96, 188], hand: [123, 191], farLeg: [-2, -4], front: lest(ankle, knee) });
+}
+// Planche bras tendus : un genou après l'autre glisse vers la poitrine.
+function slideClimber(t) {
+  const [a, b] = sides(t), sh = [162, 136], hand = [165, 190], hip = [111, 155];
+  const leg = (h, k) => { const ankle = [lerp(33, 100, k), 186]; return [joint(h, ankle, 41, -1), ankle, [.2, 1]]; };
+  const [knee, ankle] = leg(hip, a), rear = leg(add(hip, [-3, -1]), b);
+  return abs({ sh, hip, knee, ankle, rear: rear.slice(0, 2), toe: [.2, 1], elbow: joint(sh, hand, 28, 1), hand, back: slider(rear[1][0] + 4), front: slider(ankle[0] + 4) });
+}
+// Bas du dos sur le petit ballon.
+function ballCrunch(t) {
+  const hip = [122, 170], sh = pol(hip, lerp(190, 148, t), 52), ankle = [162, 188];
+  return abs({ sh, hip, knee: joint(hip, ankle, 42, -1), ankle, ...onChest(sh, hip), farLeg: [-8, -3], back: softBall([101, 183]) });
+}
+// Une main et le genou opposé gardent le ballon, l'autre bras et l'autre jambe s'allongent.
+function ballDeadBug(t) {
+  const [a, b] = sides(t), sh = [82, 176], hip = [134, 179], fsh = add(sh, [-6, -4]), fhip = add(hip, [-3, -1]);
+  const leg = (h, k) => { const knee = pol(h, lerp(100, 12, k), 42); return [knee, pol(knee, lerp(0, 8, k), 40)]; };
+  const near = straight(sh, lerp(48, 172, a)), far = straight(fsh, lerp(48, 172, b)), [knee, ankle] = leg(hip, b);
+  return abs({ sh, hip, ...near, farArm: [far.elbow, far.hand], knee, ankle, rear: leg(fhip, a), toe: [.3, -1], front: softBall([123, 128]) });
+}
+// Planche, avant-bras sur le Bosu.
+function bosuPlank() {
+  const sh = [160, 145], ankle = [24, 182];
+  return abs({ sh, hip: mix(ankle, sh, 90 / 143), knee: mix(ankle, sh, 45 / 143), ankle, toe: [.2, 1], elbow: [160, 173], hand: [188, 176], back: bosu(172), farLeg: [0, -5] });
+}
 const wheel = (p) => dot([p[0], 186], 10, PAD, `stroke="${METAL}" stroke-width="3"`) + dot([p[0], 186], 3, SHOE);
 function rolloutKnees(t) {
   const knee = [70, 188], ankle = [34, 184], hip = pol(knee, lerp(88, 48, t), 42), sh = pol(hip, lerp(20, -4, t), 52);
@@ -1441,6 +1703,11 @@ function pallof(t) {
 }
 
 const DEMOS = [
+  ['bosu_planche', 'Gainage sur Bosu (tenu, sans bouger)', bosuPlank],
+  ['ballon_crunch', 'Crunch sur petit ballon', ballCrunch],
+  ['ballon_deadbug', 'Dead bug au ballon', ballDeadBug],
+  ['disque_grimpeur', 'Grimpeur glissé', slideClimber],
+  ['lest_releve', 'Levée de jambes allongé (lests)', legRaise],
   ['gainage', 'Gainage planche (tenu, sans bouger)', plank],
   ['gainage_lat', 'Gainage latéral (tenu, sans bouger)', sidePlank],
   ['dead_bug', 'Dead bug', deadBug],
@@ -1492,6 +1759,33 @@ const floor = (x = 120, r = 95) => `<ellipse cx="${x}" cy="196" rx="${r}" ry="4"
 const barbell = (p) => dot(p, 18, '#23252B', `fill-opacity=".45" stroke="${METAL}" stroke-width="3.5"`) + dot(p, 10, 'none', 'stroke="#71717A" stroke-width="1.5"') + dot(p, 3.5, SHOE);
 const dumbbell = (p) => dot(p, 9.5, PAD, `stroke="${METAL}" stroke-width="2.5"`) + dot(p, 3, SHOE);
 const handle = (p) => dot(p, 4.5, METAL);
+// Papillon à ressort : deux boucles en mousse autour d'une charnière (le ressort ne résiste qu'à la fermeture).
+function wing(h, tip) {
+  const u = unit(h, tip), p = [u[1], -u[0]], l = dist(h, tip), pt = (d, s) => add(add(h, u, d), p, s).join(' ');
+  const path = (c, w) => `<path d="M${pt(7, 2.5)}L${pt(l - 6, 6.5)}Q${pt(l + 5, 0)} ${pt(l - 6, -6.5)}L${pt(7, -2.5)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return line([h, add(h, u, 9)], METAL, 2.5) + path(BG, 7) + path(PAD, 4.5);
+}
+const papillon = (h, a, b) => wing(h, a) + wing(h, b) + dot(h, 4.5, METAL);
+// Disque de glisse posé au sol, sous le pied.
+const slider = (x) => `<ellipse cx="${x}" cy="195" rx="13" ry="4" fill="${PAD}" stroke="${METAL}" stroke-width="2"/>`;
+// Ressort d'extenseur : zigzag entre deux poignées.
+function spring(a, b) {
+  const u = unit(a, b), p = [u[1], -u[0]], n = 18, at = (i) => add(mix(a, b, i / n), p, i < 2 || i > n - 2 ? 0 : i % 2 ? 4 : -4);
+  return line(Array.from({ length: n + 1 }, (_, i) => at(i)), METAL, 2);
+}
+// Barre à ressort : deux poignées, un ressort au milieu ; bow > 0 la plie vers le bas.
+function flexBar(a, b, bow) {
+  const d = `M${a.join(' ')}Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 + 2 * bow} ${b.join(' ')}`;
+  const path = (c, w, more = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${more}/>`;
+  return path(BG, 8) + path(METAL, 5) + path(SHOE, 8, 'pathLength="10" stroke-dasharray="0 3.4 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 9"')
+    + [[a, b], [b, a]].map(([p, q]) => line([p, add(p, unit(p, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 2 * bow]), 9)], PAD, 9)).join('');
+}
+// Bosu : demi-ballon posé au sol, sommet vers y = 177.
+const bosu = (x, r = 36) => `<path d="M${x - r} 193C${x - r} 172 ${x + r} 172 ${x + r} 193Z" fill="#6B7080"/><rect x="${x - r - 2}" y="191" width="${2 * r + 4}" height="5" rx="2" fill="${METAL}"/>`;
+// Petit ballon souple (pilates).
+const softBall = (p, r = 13) => dot(p, r, '#6B7080', `stroke="${METAL}" stroke-width="2.5"`);
+// Lest de cheville : manchon juste au-dessus du pied.
+const lest = (ankle, knee) => { const a = mix(ankle, knee, .08), b = mix(ankle, knee, .24); return line([a, b], METAL, 14) + line([a, b], PAD, 10); };
 
 /* ---------- Bonhomme de côté ---------- */
 // n = côté « ventre » (1 ou -1) : sert aux pectoraux, au visage et aux cheveux.
@@ -1642,6 +1936,12 @@ function benchFly(t) {
     + both((s) => fArm(mx(s, sh), mx(s, elbow), mx(s, hand)) + dumbbell(mx(s, hand)));
 }
 
+// Vu de face : les mains se rapprochent, la barre plie.
+function barChest(t) {
+  const hand = mix([31, 82], [9, 82], t), elbow = mix([46, 90], [31, 93], t);
+  return fStanding('', '', flexBar(mx(-1, hand), mx(1, hand), 30 * t) + both((s) => fArm(mx(s, [20, 64]), mx(s, elbow), mx(s, hand), .3)));
+}
+
 /* ---------- Jambes (36) ---------- */
 let J = 'quadris';
 const TH = 42, SHIN = 40; // cuisse et tibia : longueurs fixes
@@ -1678,6 +1978,10 @@ const kettle = (p) => `<path d="M${p[0] - 6} ${p[1] + 8}q-2 -11 6 -11t6 11" fill
 /* ---------- Squats ---------- */
 function squat(t, kind) {
   const smith = kind === 'smith';
+  if (kind === 'bosu') {
+    const up = (p) => add(p, [0, -15]), sh2 = up(mix([106, 56], [105, 104], t));
+    return man({ sh: sh2, hip: up(mix([104, 108], [78, 148], t)), ankle: up([106, 188]), ...armAt(sh2, lerp(8, 90, t)), back: bosu(112, 40), farLeg: [-6, -3] });
+  }
   const ankle = smith ? [119, 188] : [106, 188];
   const hip = mix([104, 108], [78, 148], t), sh = mix([106, 56], smith ? [104, 101] : [105, 104], t);
   const o = { sh, hip, ankle, farLeg: [-6, -3] };
@@ -1802,6 +2106,53 @@ function lyingCurl(t, band) {
     front: band ? line([[20, 184], ankle], BAND, 3.5) : rod([k, pad], 4, METAL) + dot(pad, 8, PAD, `stroke="${METAL}" stroke-width="2"`) + dot(k, 4, METAL), farLeg: [0, -5] });
 }
 
+// Allongé sur le ventre, papillon derrière le genou : les talons montent et le referment.
+function curlPapillon(t) {
+  const y = 182, hip = [106, y], sh = [158, y - 2], k = [64, y + 2], a = lerp(165, 68, t), ankle = pol(k, a, SHIN);
+  const h = add(k, pol([0, 0], a / 2, 11));
+  return man({ sh, hip, knee: k, ankle, toe: pol([0, 0], a + 90, 1), elbow: [166, 191], hand: [190, 191],
+    front: papillon(h, add(mix(k, hip, .8), [0, -13]), add(mix(k, ankle, .85), pol([0, 0], a - 90, 10))), farLeg: [0, -5] });
+}
+
+// À quatre pattes : la cuisse part en arrière et monte, genou fléchi à 90°.
+function quadKick(t) {
+  const sh = [150, 138], hip = [98, 146], a = lerp(4, 94, t), rear = [[97, 187], [58, 188], [-1, .1]];
+  const kn = pol(hip, 270 - a, TH), an = pol(kn, 180 - a, SHIN), hand = [152, 190];
+  return man({ sh, hip, knee: kn, ankle: an, toe: pol([0, 0], 180 - a, 1), elbow: joint(sh, hand, 29, 1), hand, rear, front: lest(an, kn) });
+}
+// Couché sur le côté, face à nous : la jambe du dessus monte, tendue.
+function sideRaise(t) {
+  const hip = [116, 170], sh = [68, 168], a = lerp(1, 36, t), k = pol(hip, a, TH), ankle = pol(k, a, SHIN);
+  const an2 = [197, 187], k2 = mix(hip, an2, TH / (TH + SHIN));
+  LEGS.push([dist(hip, k), dist(k, ankle)]);
+  return floor(120, 95)
+    + limb(sh, 7, [52, 188], 5, FAR) + limb([52, 188], 5, [34, 172], 3.6, FAR)
+    + limb(hip, 10, k2, 7, FAR) + limb(k2, 6.5, an2, 3.8, FAR) + limb(an2, 4.6, pol(an2, -50, 11), 3.4, FAR)
+    + limb(sh, 13, mix(sh, hip, .6), 9.5, SHIRT) + limb(mix(sh, hip, .6), 9.5, hip, 11, SHIRT) + limb(mix(sh, hip, .78), 10, hip, 11.2, SHORTS)
+    + limb([56, 164], 5.5, sh, 6.5, SKIN) + dot([44, 160], 11.5, SKIN) + `<path d="M35 153a11.5 11.5 0 0 1 20 1q-13-2-17 14-8-7-3-15z" fill="${SHORTS}"/>`
+    + limb(hip, 10.5, k, 7, SKIN) + limb(k, 6.5, ankle, 3.8, SKIN) + limb(hip, 10.8, mix(hip, k, .55), 9, SHORTS)
+    + limb(ankle, 4.6, pol(ankle, a - 60, 11), 3.4, SHOE) + limb(add(hip, [-2, -7]), 7, pol(add(hip, [-2, -5]), a, 15), 3.5, RED)
+    + lest(ankle, k)
+    + limb(sh, 7.2, [88, 180], 5.4, SKIN) + limb([88, 180], 5.8, [106, 191], 3.8, SKIN) + limb(sh, 7.6, [77, 173], 6.4, SHIRT) + dot([106, 191], 5, SKIN);
+}
+
+// Sur le dos, bassin levé : les talons glissent vers les fesses.
+function slideCurl(t) {
+  const sh = [56, 180], hip = pol(sh, lerp(11, 29, t), 52), ankle = [lerp(184, 138, t), 188];
+  return man({ sh, hip, ankle, toe: [.3, -1], elbow: [84, 188], hand: [112, 190], back: slider(ankle[0]), farLeg: [-6, -3] });
+}
+// Debout : le pied arrière glisse loin derrière pendant que le genou avant plie.
+function slideLunge(t) {
+  const hip = mix([116, 108], [100, 142], t), sh = add(hip, [3, -52]), ankle = [122, 188], rear = [lerp(112, 54, t), lerp(188, 183, t)];
+  return man({ sh, hip, ankle, ...armAt(sh, 6), rear: [...other(hip, rear), [1, lerp(.25, 1, t)]], back: slider(rear[0] + 8) });
+}
+
+// Pont avec le petit ballon serré entre les genoux (entre la jambe proche et la jambe du fond).
+function ballBridge(t) {
+  const sh = [56, 180], hip = pol(sh, lerp(-2, 29, t), 52), ankle = [138, 188];
+  return man({ sh, hip, ankle, elbow: [84, 188], hand: [112, 190], farLeg: [-8, -6], mid: softBall(add(knee(hip, ankle), [-4, 2]), 14) });
+}
+
 /* ---------- Mollets ---------- */
 function standingCalf(t, kind) {
   const ball = [118, 175], deg = lerp(-28, 46, t), ankle = pol(ball, 180 + deg, 13);
@@ -1899,6 +2250,13 @@ const DEMOS = [
   demo('pont_mini_bande', 'Pont fessier à la mini-bande', 'fessiers', (t) => bridge(t, 'bande')),
   demo('leg_curl_swiss', 'Leg curl sur swiss ball', 'ischios', (t) => ballCurl(t)),
   demo('leg_curl_trx', 'Leg curl aux sangles', 'ischios', (t) => ballCurl(t, true)),
+  demo('pap_leg_curl', 'Flexion jambe au papillon', 'ischios', curlPapillon),
+  demo('lest_kickback', 'Coup de pied arrière à quatre pattes (lests)', 'fessiers', quadKick),
+  demo('lest_abduction', 'Jambe sur le côté, allongé (lests)', 'fessiers', sideRaise),
+  demo('disque_curl', 'Leg curl glissé', 'ischios', slideCurl),
+  demo('disque_fente', 'Fente arrière glissée', 'quadris', slideLunge),
+  demo('ballon_pont', 'Pont fessier, ballon entre les genoux', 'fessiers', ballBridge),
+  demo('bosu_squat', 'Squat sur Bosu', 'quadris', (t) => squat(t, 'bosu')),
   demo('mollets_smith', 'Mollets à la Smith', 'mollets', (t) => standingCalf(t, 'smith')),
 ];
 

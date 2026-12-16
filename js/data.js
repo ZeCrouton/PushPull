@@ -64,20 +64,29 @@ export const EQUIPMENT = [
   { id: 'roue_abdos', g: 'accessoires', label: 'Roulette à abdos', sub: 'Ab wheel' },
   { id: 'swiss_ball', g: 'accessoires', label: 'Swiss ball', sub: 'Ballon de gym' },
   { id: 'poignees_pompes', g: 'accessoires', label: 'Poignées de pompes', sub: 'Ou parallettes' },
+  { id: 'papillon', g: 'accessoires', label: 'Papillon à ressort', sub: 'Type Thigh Master' },
+  { id: 'lests', g: 'accessoires', label: 'Poids chevilles / poignets', sub: 'Lests à scratch' },
+  { id: 'disques_glisse', g: 'accessoires', label: 'Disques de glisse', sub: 'Sliders' },
+  { id: 'petit_ballon', g: 'accessoires', label: 'Petit ballon', sub: 'Ballon souple pilates' },
+  { id: 'pince', g: 'accessoires', label: 'Pince de force', sub: 'Hand grip' },
+  { id: 'extenseur', g: 'accessoires', label: 'Extenseur à ressorts', sub: 'Pour la poitrine et le dos' },
+  { id: 'barre_ressort', g: 'accessoires', label: 'Barre à ressort', sub: 'Barre flexible à tordre' },
+  { id: 'bosu', g: 'accessoires', label: 'Bosu', sub: 'Demi-ballon d’équilibre' },
   { id: 'corde_sauter', g: 'cardio', label: 'Corde à sauter', sub: '' },
   { id: 'rameur', g: 'cardio', label: 'Rameur', sub: '' },
   { id: 'velo', g: 'cardio', label: 'Vélo d\u2019appartement', sub: 'Ou vélo de biking' },
   { id: 'tapis_course', g: 'cardio', label: 'Tapis de course', sub: '' },
-  { id: 'elliptique', g: 'cardio', label: 'Vélo elliptique', sub: '' }
+  { id: 'elliptique', g: 'cardio', label: 'Vélo elliptique', sub: '' },
+  { id: 'stepper', g: 'cardio', label: 'Mini stepper', sub: '' }
 ];
 
 // Banc multifonction : banc + modules qu'on trouve sur la plupart des modèles.
 export const MULTI_BENCH = ['banc', 'supports_barre', 'poulie', 'leg_ext_curl', 'butterfly', 'pupitre'];
 
-export const CARDIO = ['rameur', 'velo', 'elliptique', 'tapis_course', 'corde_sauter'];
+export const CARDIO = ['rameur', 'velo', 'elliptique', 'tapis_course', 'corde_sauter', 'stepper'];
 
 export const EQUIPMENT_PRESETS = [
-  { id: 'salle', label: 'Salle complète', items: EQUIPMENT.map((e) => e.id).filter((id) => !['gilet_leste', 'anneaux'].includes(id)) },
+  { id: 'salle', label: 'Salle complète', items: EQUIPMENT.map((e) => e.id).filter((id) => !['gilet_leste', 'anneaux', 'papillon', 'lests', 'disques_glisse', 'petit_ballon', 'pince', 'extenseur', 'barre_ressort', 'bosu', 'stepper'].includes(id)) },
   { id: 'home', label: 'Home gym', items: ['barre', 'barre_ez', 'disque', 'rack', 'banc', 'halteres', 'traction', 'elastiques', 'roue_abdos'] },
   { id: 'halt', label: 'Haltères et banc', items: ['halteres', 'banc'] },
   { id: 'pdc', label: 'Poids du corps', items: [] },
