@@ -246,7 +246,6 @@ function sessionForToday() {
   const doneToday = state.log.find((l) => l.date === todayISO());
   const todays = dayCustom() || p.sessions.find((s) => s.day === today);
   // Prochaine séance à venir dans l'ordre de la semaine.
-  const doneItems = L.items.filter((it) => it.log.some((x) => x.done));
   const upcoming = [...p.sessions].sort((a, b) => ((a.day - today + 7) % 7) - ((b.day - today + 7) % 7));
   const next = upcoming.find((s) => s.day !== today) || upcoming[0];
   return { todays, doneToday, next };
@@ -828,6 +827,7 @@ function liveRest(L) {
   const nextItem = complete ? L.items[L.idx + 1] : item;
   const j = nextItem ? nextItem.log.findIndex((x) => !x.done) : -1;
   const last = item.log.map((x) => x.done).lastIndexOf(true);
+  const doneItems = L.items.filter((it) => it.log.some((x) => x.done));
   const upcoming = L.items.map((it, k) => ({ it, n: k + 1 })).filter(({ it, n }) => n - 1 >= L.idx && it.log.some((x) => !x.done));
   return `
   <main class="screen live">
@@ -1001,7 +1001,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.17</b>
+      <b>PushPull · version 1.8.18</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
