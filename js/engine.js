@@ -414,9 +414,16 @@ export function alternatives(profile, item, session) {
   return candidates(item.muscle, ctx).filter((e) => !used.has(e.id));
 }
 
+// Exercices d'un autre muscle, au choix de l'utilisateur (pour aujourd'hui seulement).
+export function alternativesFor(profile, muscle, session) {
+  const ctx = context(profile);
+  const used = new Set(session.exercises.map((e) => e.id));
+  return candidates(muscle, ctx).filter((e) => !used.has(e.id));
+}
+
 export function swap(profile, item, newId) {
   const ctx = context(profile);
-  return prescription(EXERCISE[newId], item.sets, item.muscle, ctx);
+  return prescription(EXERCISE[newId], item.sets, EXERCISE[newId].m, ctx);
 }
 
 // Enregistre « je préfère newId à oldId » et nettoie les chaînes et les boucles.

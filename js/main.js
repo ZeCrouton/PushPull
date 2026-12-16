@@ -1,7 +1,7 @@
 // PushPull : démarrage, navigation et écrans.
 
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
-import { generate, weekInfo, forWeek, alternatives, swap, addPref, BLOCK_WEEKS } from './engine.js';
+import { generate, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, BLOCK_WEEKS } from './engine.js';
 import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
 import { EXERCISE } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
@@ -1001,7 +1001,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.15</b>
+      <b>PushPull · version 1.8.16</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1261,13 +1261,15 @@ function sheetHtml() {
   if (sh.type === 'swap') {
     const s = sh.live ? { exercises: state.live.items } : sessionById(sh.s);
     const item = s.exercises[sh.i];
-    const alts = alternatives(state.profile, item, s);
+    const other = !!(sh.live && sh.other);
+    const alts = other ? (sh.muscle ? alternativesFor(state.profile, sh.muscle, s) : []) : alternatives(state.profile, item, s);
     return `
     <div class="sheet-bg" data-act="sheet-close">
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Remplacer l'exercice" data-stop>
         <h2 style="font-size:1.375rem">Remplacer</h2>
-        <p class="small muted">${esc(EXERCISE[item.id].name)} · même muscle, compatible avec ton matériel et tes zones sensibles.${sh.live ? '' : ' Ton choix est retenu pour toutes tes séances, même si ton programme est recalculé.'}</p>
-        ${sh.live ? `<div class="segmented" role="group" aria-label="Durée du remplacement">
+        <p class="small muted">${esc(EXERCISE[item.id].name)} · ${other ? 'choisis le muscle à travailler à la place. Pour aujourd’hui seulement, ton programme ne change pas.' : 'même muscle, compatible avec ton matériel et tes zones sensibles.'}${sh.live ? '' : ' Ton choix est retenu pour toutes tes séances, même si ton programme est recalculé.'}</p>
+        ${other ? `<div class="chips" role="group" aria-label="Muscle à travailler">${MUSCLES.filter((m) => m.id !== item.muscle).map((m) => `<button class="chip" data-act="swap-muscle" data-m="${m.id}" aria-pressed="${sh.muscle === m.id}">${esc(m.label)}</button>`).join('')}</div>` : ''}
+        ${sh.live && !other ? `<div class="segmented" role="group" aria-label="Durée du remplacement">
           <button data-act="swap-scope" data-val="today" aria-pressed="${!sh.always}">Juste aujourd’hui</button>
           <button data-act="swap-scope" data-val="always" aria-pressed="${!!sh.always}">Toujours</button>
         </div>
@@ -1275,7 +1277,8 @@ function sheetHtml() {
         ${alts.length ? `<div class="list">${alts.map((a) => `
           <button class="row" data-act="swap-pick" data-id="${a.id}">
             <span class="lbl">${esc(a.name)}<br><span class="small muted">${a.t === 'c' ? 'Polyarticulaire' : 'Isolation'}${a.eq.length ? ' · ' + a.eq.map((q) => q.split('|').map((g) => EQUIPMENT.find((x) => x.id === g)?.label.toLowerCase()).join(' ou ')).join(', ') : ' · sans matériel'}</span></span>
-          </button>`).join('')}</div>` : '<p class="muted">Aucune alternative possible avec ton matériel.</p>'}
+          </button>`).join('')}</div>` : other && !sh.muscle ? '' : '<p class="muted">Aucune alternative possible avec ton matériel.</p>'}
+        ${sh.live ? `<button class="btn soft" data-act="swap-other">${other ? 'Retour aux exercices du même muscle' : 'Travailler un autre muscle'}</button>` : ''}
         <button class="btn soft" data-act="sheet-close">Annuler</button>
       </div>
     </div>`;
@@ -1662,6 +1665,8 @@ const actions = {
   'custom-week-delete-ask': () => { ui.sheet = { type: 'confirm', title: 'Supprimer ton programme perso ?', text: 'Tu reviens au programme généré par l’app. Ton historique est conservé.', ok: 'Supprimer', act: 'custom-week-delete', danger: true }; drawOverlay(); },
   'custom-week-delete': () => { state.customWeek = null; ui.sheet = null; persist(); render(); toast('Programme généré rétabli'); },
   'swap-open': (el) => { ui.sheet = { type: 'swap', s: el.dataset.s, live: !!el.dataset.live, i: Number(el.dataset.i) }; drawOverlay(); },
+  'swap-other': () => { ui.sheet.other = !ui.sheet.other; ui.sheet.muscle = null; drawOverlay(); },
+  'swap-muscle': (el) => { ui.sheet.muscle = el.dataset.m; drawOverlay(); },
   'swap-scope': (el) => { ui.sheet.always = el.dataset.val === 'always'; drawOverlay(); },
   'swap-pick': (el) => {
     const sh = ui.sheet;
@@ -1669,7 +1674,7 @@ const actions = {
     const item = sh.live ? state.live.items[sh.i] : sessionById(sh.s).exercises[sh.i];
     // Séance perso : on remplace seulement dans cette séance, sans toucher au programme généré.
     const plan = customPlan(sh.live ? state.live.sessionId : sh.s);
-    const keep = !sh.live || !!sh.always;
+    const keep = !sh.live || (!!sh.always && !sh.other);
     // Après un « juste aujourd’hui », « toujours » doit viser l'exercice prévu au programme.
     const planned = item.from || item.id;
     if (keep) {
