@@ -460,7 +460,7 @@ function reasons(ctx, split, sessions, trimmed, dropped, n) {
   const gearCount = ctx.gear.size;
   const doable = EXERCISES.filter((e) => hasGear(e, ctx.gear)).length;
   out.push({ title: gearCount ? `${gearCount} équipement${gearCount > 1 ? 's' : ''} disponible${gearCount > 1 ? 's' : ''}` : 'Poids du corps uniquement', detail: `${doable} exercices faisables avec ton matériel` });
-  if (ctx.age >= 60) out.push({ title: `${ctx.age} ans`, detail: 'Volume un peu réduit, échauffement plus long, exercices les plus sûrs' });
+  if (ctx.age >= 60) out.push({ title: `${ctx.age} ans`, detail: ctx.age >= 65 ? 'Volume un peu réduit, exercices simples en priorité, effort modéré' : 'Volume un peu réduit pour bien récupérer' });
   else if (ctx.age < 18) out.push({ title: `${ctx.age} ans`, detail: 'Technique d’abord : charges modérées, pas de test de charge maximale' });
   if (ctx.prudent) out.push({ title: 'Mode prudent', detail: 'Exercices simples, effort modéré. Demande l’avis d’un médecin avant de commencer.' });
   if (trimmed >= 0.1) {

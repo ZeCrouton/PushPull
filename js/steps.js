@@ -32,7 +32,7 @@ export const STEPS = [
     id: 'profil',
     kicker: 'Toi',
     title: 'Faisons connaissance',
-    lead: 'Âge et gabarit servent à doser l’effort et à choisir les exercices les plus sûrs.',
+    lead: 'L’âge aide à doser l’effort, le poids à proposer tes charges de départ et tes repères alimentaires.',
     valid: (d) => inRange(d.age, 14, 90) && inRange(d.taille, 120, 230) && inRange(d.poids, 30, 250),
     render: (d) => `
       <div class="field">
