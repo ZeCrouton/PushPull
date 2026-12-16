@@ -1001,7 +1001,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.16</b>
+      <b>PushPull · version 1.8.17</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1255,6 +1255,14 @@ function viewMissing() {
 
 // ---------- Feuilles (sélecteurs par-dessus l'écran) ----------
 
+// Exercice prévu au programme pour un exercice remplacé en séance (null si ce n'est pas un remplacement).
+function plannedOf(item) {
+  if (item.from) return item.from;
+  if (customPlan(state.live.sessionId)) return null;
+  const hit = Object.entries(state.profile.remplacements || {}).find(([, to]) => to === item.id);
+  return hit ? hit[0] : null;
+}
+
 function sheetHtml() {
   const sh = ui.sheet;
   if (!sh) return '';
@@ -1269,6 +1277,7 @@ function sheetHtml() {
         <h2 style="font-size:1.375rem">Remplacer</h2>
         <p class="small muted">${esc(EXERCISE[item.id].name)} · ${other ? 'choisis le muscle à travailler à la place. Pour aujourd’hui seulement, ton programme ne change pas.' : 'même muscle, compatible avec ton matériel et tes zones sensibles.'}${sh.live ? '' : ' Ton choix est retenu pour toutes tes séances, même si ton programme est recalculé.'}</p>
         ${other ? `<div class="chips" role="group" aria-label="Muscle à travailler">${MUSCLES.filter((m) => m.id !== item.muscle).map((m) => `<button class="chip" data-act="swap-muscle" data-m="${m.id}" aria-pressed="${sh.muscle === m.id}">${esc(m.label)}</button>`).join('')}</div>` : ''}
+        ${sh.live && !other && plannedOf(item) && EXERCISE[plannedOf(item)] ? `<button class="btn soft" data-act="swap-restore">Remettre l’exercice prévu : ${esc(EXERCISE[plannedOf(item)].name)}</button>` : ''}
         ${sh.live && !other ? `<div class="segmented" role="group" aria-label="Durée du remplacement">
           <button data-act="swap-scope" data-val="today" aria-pressed="${!sh.always}">Juste aujourd’hui</button>
           <button data-act="swap-scope" data-val="always" aria-pressed="${!!sh.always}">Toujours</button>
@@ -1665,6 +1674,24 @@ const actions = {
   'custom-week-delete-ask': () => { ui.sheet = { type: 'confirm', title: 'Supprimer ton programme perso ?', text: 'Tu reviens au programme généré par l’app. Ton historique est conservé.', ok: 'Supprimer', act: 'custom-week-delete', danger: true }; drawOverlay(); },
   'custom-week-delete': () => { state.customWeek = null; ui.sheet = null; persist(); render(); toast('Programme généré rétabli'); },
   'swap-open': (el) => { ui.sheet = { type: 'swap', s: el.dataset.s, live: !!el.dataset.live, i: Number(el.dataset.i) }; drawOverlay(); },
+  'swap-restore': () => {
+    const sh = ui.sheet;
+    const item = state.live.items[sh.i];
+    const planned = plannedOf(item);
+    if (!planned) return;
+    if (!item.from) {
+      // Remplacement « toujours » : on le retire, le programme retrouve l'exercice prévu.
+      const prefs = { ...(state.profile.remplacements || {}) };
+      delete prefs[planned];
+      state.profile.remplacements = prefs;
+      regenerate();
+    }
+    replaceLiveItem(sh.i, planned, null);
+    persist();
+    ui.sheet = null;
+    render();
+    toast('Exercice prévu remis');
+  },
   'swap-other': () => { ui.sheet.other = !ui.sheet.other; ui.sheet.muscle = null; drawOverlay(); },
   'swap-muscle': (el) => { ui.sheet.muscle = el.dataset.m; drawOverlay(); },
   'swap-scope': (el) => { ui.sheet.always = el.dataset.val === 'always'; drawOverlay(); },
