@@ -334,3 +334,15 @@ input[type="color"] { flex: none; }
 .grid7:has(.day) { gap: 4px; }
 @media (max-width: 373px) { .grid7:has(.day) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 svg [data-act]:focus-visible { outline: none; stroke: var(--text); stroke-width: 2; }
+
+/* Aperçu animé des exercices */
+.demo svg { display: block; width: 100%; max-height: 46dvh; background: #1A1C20; border-radius: 14px; }
+.demo:empty { aspect-ratio: 12 / 11; max-height: 46dvh; background: #1A1C20; border-radius: 14px; }
+.ex-link { background: none; border: 0; padding: 6px 0; margin: -6px 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; text-decoration: underline dotted var(--accent); text-underline-offset: 4px; }
+.peek-line { display: flex; align-items: center; border-bottom: 1px solid var(--surface-2); }
+.peek-line:last-child { border-bottom: 0; }
+.peek-line:has(> [hidden]) { display: none; }
+.peek-line .row { flex: 1; min-width: 0; border-bottom: 0 !important; }
+.peek-line .ex-peek { flex: none; width: 44px; height: 44px; margin-right: 10px; }
+html[data-style="bd"] .peek-line:not(:last-child) { border-bottom: 2px solid #111; }
+html[data-style="original"] .peek-line { border-bottom-color: var(--card-line); }

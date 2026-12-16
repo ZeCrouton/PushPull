@@ -1,7 +1,7 @@
 // Fonctionnement hors ligne : l'app est mise en cache, mais le réseau passe en premier
 // pour que chaque mise en ligne arrive tout de suite sur les téléphones.
 
-const VERSION = 'pushpull-v1.8.18';
+const VERSION = 'pushpull-v1.9.0';
 const TIMEOUT = 3000; // au-delà, la copie locale prend le relais
 let slowUntil = 0; // réseau lent constaté : on sert le cache sans refaire attendre fichier par fichier
 const SHELL = [
@@ -20,6 +20,8 @@ const SHELL = [
   './js/progress.js',
   './js/coach.js',
   './js/custom.js',
+  './js/preview.js',
+  './js/anim.js',
   './icons/icon-192.png',
   './icons/logo-336.jpg',
   './icons/apple-touch-icon.png',

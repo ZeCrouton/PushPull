@@ -10,12 +10,40 @@ import { coachTips, tipOfDay, recommendedDays, frequencyAdvice } from './coach.j
 import { esc, icon, plural, formatPresc, coach } from './ui.js';
 import { applyAccent, isHex, applyStyle, STYLES } from './theme.js';
 import { catalog, defaultSets, buildSession, buildProgram, review } from './custom.js';
+import { animate } from './preview.js';
 
 const app = document.getElementById('app');
 let state = load();
 let draft = null;
 let draftFor = null;
 const ui = { sheet: null, toast: null, toastTimer: null, dismissed: new Set() };
+
+// ---------- Aperçu animé d'un exercice ----------
+
+// Nom cliquable ; texte simple pour un ancien exercice absent du catalogue.
+const exLink = (id, label = EXERCISE[id]?.name || id) => (EXERCISE[id] ? `<button type="button" class="ex-link" data-act="ex-preview" data-id="${id}">${esc(label)}</button>` : esc(label));
+// Bouton à côté d'une ligne qui a déjà sa propre action.
+const exPeek = (id) => `<button type="button" class="icon-btn ex-peek" data-act="ex-preview" data-id="${id}" aria-label="Voir le mouvement : ${esc(EXERCISE[id].name)}">${icon.play(14)}</button>`;
+const exDemo = (id) => `<div class="demo" data-anim="${id}" data-label="${esc(EXERCISE[id].name)}"></div>`;
+
+function previewHtml() {
+  const ex = EXERCISE[ui.preview];
+  if (!ex) return '';
+  return `
+  <div class="sheet-bg" data-act="preview-close">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(ex.name)}" data-stop>
+      <h2 style="font-size:1.375rem">${esc(ex.name)}</h2>
+      ${exDemo(ui.preview)}
+      <ul class="cues">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
+      <button class="btn soft" data-act="preview-close">Fermer</button>
+    </div>
+  </div>`;
+}
+
+function closePreview() {
+  ui.preview = null;
+  drawOverlay();
+}
 
 // ---------- Styles : apparence et vocabulaire ----------
 
@@ -326,7 +354,7 @@ function viewHome() {
         <p class="small muted" style="margin-top:6px">${esc(muscleNames(focus.focus.filter((m) => m !== 'abdos' && m !== 'lombaires').slice(0, 4)))}</p>
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;font-size:0.875rem">
-        ${s.exercises.slice(0, 3).map((e) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(EXERCISE[e.id].name)}</span><span class="muted" style="white-space:nowrap">${esc(planLine(e, prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload })).replace(' par haltère', ''))}</span></div>`).join('')}
+        ${s.exercises.slice(0, 3).map((e) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${exLink(e.id)}</span><span class="muted" style="white-space:nowrap">${esc(planLine(e, prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload })).replace(' par haltère', ''))}</span></div>`).join('')}
         ${s.exercises.length > 3 ? `<span class="muted">+ ${plural(s.exercises.length - 3, 'exercice')}</span>` : ''}
       </div>
       ${isToday ? `<button class="btn" data-act="live-start" data-s="${focus.id}">${icon.play(18)} ${T('start')}</button><a class="btn ghost" href="#/seance/${focus.id}" style="min-height:44px">Voir le détail</a>` : `<a class="btn" href="#/seance/${focus.id}">Voir la séance</a>`}
@@ -449,7 +477,7 @@ function viewSession(id) {
         <div class="ex-head">
           <span class="ex-num">${i + 1}</span>
           <div style="flex:1;display:flex;flex-direction:column;gap:6px">
-            <span class="ex-name">${esc(ex.name)}</span>
+            <span class="ex-name">${exLink(e.id)}</span>
             <div class="ex-meta">
               <span class="badge accent">${esc(MUSCLE[e.muscle].label)}</span>
               ${ex.s.slice(0, 2).map((m) => `<span class="badge">${esc(MUSCLE[m].label)}</span>`).join('')}
@@ -558,7 +586,7 @@ function viewLogEntry(i) {
       const loaded = ex && hasLoad(ex);
       return `
       <article class="ex" style="gap:8px">
-        <span class="ex-name">${esc(ex?.name || x.id)}</span>
+        <span class="ex-name">${exLink(x.id)}</span>
         ${x.sets.map((s, k) => `
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span class="small muted" style="flex:1;white-space:nowrap">Série ${k + 1}</span>
@@ -636,10 +664,10 @@ function viewProgress() {
     ${curve || '<div class="notice"><span>Fais une séance guidée pour voir apparaître tes courbes et tes records.</span></div>'}
     ${records.length ? `<p class="group-title">Records</p>
     <div class="list">${records.slice(0, 8).map((r) => `
-      <button class="row" data-act="chart-pick" data-id="${r.id}">
+      <div class="peek-line"><button class="row" data-act="chart-pick" data-id="${r.id}">
         <span class="lbl">${esc(r.name)}<br><span class="small muted">${esc(new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}${r.loaded ? ` · max théorique : ${Math.round(r.score)} kg` : ''}</span></span>
         <span class="val">${r.loaded ? `${fmtKg(r.top.kg)} kg × ${r.top.reps}` : `${Math.round(r.score)}${r.unit === 'sec' ? ' s' : ' rép.'}`}</span>
-      </button>`).join('')}</div>` : ''}
+      </button>${EXERCISE[r.id] ? exPeek(r.id) : ''}</div>`).join('')}</div>` : ''}
     <p class="group-title">Historique</p>
     ${log.length ? `<div class="list">${log.slice(0, 30).map((l) => `
       <div class="row"><a class="lbl" href="#/journal/${state.log.indexOf(l)}" style="color:inherit;text-decoration:none">${esc(l.name)}<br><span class="small muted">${esc(fmt(l.date))}${l.exercises ? ` · ${plural(totalSets(l), 'série')}${totalVolume(l) ? ` · ${Math.round(totalVolume(l)).toLocaleString('fr-FR')} kg` : ''}` : ''}</span><br><span class="small" style="color:var(--accent-text)">${l.exercises ? 'Voir et modifier' : 'Voir'} ›</span></a>
@@ -783,7 +811,7 @@ function liveWork(L) {
     ${liveTopbar(L)}
     <div style="display:flex;flex-direction:column;gap:6px">
       <p class="kicker">${esc(L.name)} · ${T('unit')} ${L.idx + 1} / ${L.items.length}</p>
-      <h1 class="title" style="font-size:1.625rem">${esc(ex.name)}</h1>
+      <h1 class="title" style="font-size:1.625rem">${exLink(item.id)}</h1>
     </div>
     ${set && !started ? `<div class="card flat">${restBlock}</div>` : ''}
     ${set ? `
@@ -805,6 +833,7 @@ function liveWork(L) {
     </div>
     <details class="card flat" style="gap:8px">
       <summary style="cursor:pointer;font-weight:600">Consignes</summary>
+      ${exDemo(item.id)}
       <ul class="cues">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
       <div class="ex-meta"><span class="badge accent">${esc(MUSCLE[item.muscle].label)}</span>${ex.s.map((m) => `<span class="badge">${esc(MUSCLE[m].label)}</span>`).join('')}</div>
     </details>
@@ -840,7 +869,7 @@ function liveRest(L) {
     ${nextItem && j >= 0 ? `
     <div class="card flat" style="gap:4px;text-align:center">
       <span class="small muted">Ensuite · ${T('set').toLowerCase()} ${j + 1} sur ${nextItem.log.length}</span>
-      <b style="font-size:1rem">${esc(EXERCISE[nextItem.id].name)}</b>
+      <b style="font-size:1rem">${exLink(nextItem.id)}</b>
       <b style="font-family:var(--head);font-size:1.75rem">${esc(setLabel(nextItem, nextItem.log[j]))}</b>
     </div>` : ''}
     ${last >= 0 ? `
@@ -850,12 +879,12 @@ function liveRest(L) {
     ${upcoming.length ? `
     <details class="card flat" style="gap:8px">
       <summary style="cursor:pointer;font-weight:600">Voir les exercices suivants</summary>
-      <div class="list">${upcoming.map(({ it, n }) => `<div class="row"><span class="lbl">${n}. ${esc(EXERCISE[it.id].name)}${it === nextItem ? ' <span class="badge accent">ensuite</span>' : ''}</span><span class="val">${it.log.filter((x) => !x.done).length} × ${it.min === it.max ? it.min : `${it.min}–${it.max}`}${it.unit === 'sec' ? ' s' : ''}</span></div>`).join('')}</div>
+      <div class="list">${upcoming.map(({ it, n }) => `<div class="row"><span class="lbl">${n}. ${exLink(it.id)}${it === nextItem ? ' <span class="badge accent">ensuite</span>' : ''}</span><span class="val">${it.log.filter((x) => !x.done).length} × ${it.min === it.max ? it.min : `${it.min}–${it.max}`}${it.unit === 'sec' ? ' s' : ''}</span></div>`).join('')}</div>
     </details>` : ''}
     ${doneItems.length ? `
     <details class="card flat" style="gap:8px">
       <summary style="cursor:pointer;font-weight:600">Voir les exercices effectués</summary>
-      <div class="list">${doneItems.map((it) => `<div class="row" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="lbl">${esc(EXERCISE[it.id].name)}</span><span class="small muted">${it.log.filter((x) => x.done).map((x) => esc(setLabel(it, x))).join(' · ')}</span></div>`).join('')}</div>
+      <div class="list">${doneItems.map((it) => `<div class="row" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="lbl">${exLink(it.id)}</span><span class="small muted">${it.log.filter((x) => x.done).map((x) => esc(setLabel(it, x))).join(' · ')}</span></div>`).join('')}</div>
     </details>` : ''}
     <div class="grow"></div>
     <div class="footer">
@@ -895,10 +924,10 @@ function viewSummary() {
       <div class="stat"><b>${vol ? vol.toLocaleString('fr-FR') : '—'}</b><span>kg soulevés</span></div>
     </div>
     ${prs.length ? `<p class="group-title">Nouveaux records</p>
-    <div class="list">${prs.map((r) => `<div class="row"><span style="color:var(--accent-text)">${icon.star(16)}</span><span class="lbl">${esc(r.name)}</span><span class="val">${r.loaded ? `<span class="small">max théorique</span><br>${Math.round(r.before)} → <b style="color:var(--text)">${Math.round(r.now)} kg</b>` : `${Math.round(r.before)} → <b style="color:var(--text)">${Math.round(r.now)}</b>`}</span></div>`).join('')}</div>` : ''}
+    <div class="list">${prs.map((r) => `<div class="row"><span style="color:var(--accent-text)">${icon.star(16)}</span><span class="lbl">${exLink(r.id)}</span><span class="val">${r.loaded ? `<span class="small">max théorique</span><br>${Math.round(r.before)} → <b style="color:var(--text)">${Math.round(r.now)} kg</b>` : `${Math.round(r.before)} → <b style="color:var(--text)">${Math.round(r.now)}</b>`}</span></div>`).join('')}</div>` : ''}
     ${coach(prs.length ? `Incroyable ! ${plural(prs.length, 'nouveau record', 'nouveaux records')} aujourd’hui. Repose-toi bien, la suite au prochain épisode.` : 'Belle séance ! Chaque épisode te rapproche de ton objectif. Repose-toi bien.', 'wow')}
     <p class="group-title">Détail</p>
-    <div class="list">${entry.exercises.map((e) => `<div class="row"><span class="lbl">${esc(EXERCISE[e.id]?.name || e.id)}</span><span class="val">${esc(formatSets(e.sets, hasLoad(EXERCISE[e.id]), e.unit))}</span></div>`).join('')}</div>
+    <div class="list">${entry.exercises.map((e) => `<div class="row"><span class="lbl">${exLink(e.id)}</span><span class="val">${esc(formatSets(e.sets, hasLoad(EXERCISE[e.id]), e.unit))}</span></div>`).join('')}</div>
     <div class="grow"></div>
     <div class="footer">
       <a class="btn" href="#/accueil">${T('back')}</a>
@@ -1001,7 +1030,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.18</b>
+      <b>PushPull · version 1.9.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1070,7 +1099,7 @@ function builderItems(pl, i) {
           <div class="ex-head">
             <span class="ex-num">${j + 1}</span>
             <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
-              <span class="ex-name">${esc(ex.name)}</span>
+              <span class="ex-name">${exLink(it.id)}</span>
               <div class="ex-meta">
                 <span class="badge accent">${esc(MUSCLE[ex.m].label)}</span>
                 <span class="badge">${ex.t === 'c' ? 'Polyarticulaire' : 'Isolation'}</span>
@@ -1241,10 +1270,10 @@ function pickerSheet() {
         ${muscles.map((m) => `<button class="chip" data-act="b-pick-filter" data-val="${m.id}" aria-pressed="${f === m.id}" style="flex:none">${m.label}</button>`).join('')}
       </div>
       <div class="list scroll-list" data-pick-list>${shown.map((e) => `
-        <button class="row" data-act="b-pick" data-id="${e.id}" data-name="${esc(e.name.toLowerCase())}" aria-pressed="${chosen.has(e.id)}" ${matches(e.name, q) ? '' : 'hidden'}>
+        <div class="peek-line"><button class="row" data-act="b-pick" data-id="${e.id}" data-name="${esc(e.name.toLowerCase())}" aria-pressed="${chosen.has(e.id)}" ${matches(e.name, q) ? '' : 'hidden'}>
           <span class="lbl">${esc(e.name)}<br><span class="small muted">${esc(MUSCLE[e.m].label)} · ${e.t === 'c' ? 'polyarticulaire' : 'isolation'}${e.zone ? ' · <span style="color:var(--warn-text)">zone sensible</span>' : e.hard ? ' · <span style="color:var(--warn-text)">technique</span>' : ''}</span></span>
           <span style="width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;${chosen.has(e.id) ? 'background:var(--accent);color:var(--accent-ink)' : 'border:1.5px solid var(--line-2);color:var(--muted)'}">${chosen.has(e.id) ? icon.check(14) : '+'}</span>
-        </button>`).join('')}</div>
+        </button>${exPeek(e.id)}</div>`).join('')}</div>
     </div>
   </div>`;
 }
@@ -1275,7 +1304,7 @@ function sheetHtml() {
     <div class="sheet-bg" data-act="sheet-close">
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Remplacer l'exercice" data-stop>
         <h2 style="font-size:1.375rem">Remplacer</h2>
-        <p class="small muted">${esc(EXERCISE[item.id].name)} · ${other ? 'choisis le muscle à travailler à la place. Pour aujourd’hui seulement, ton programme ne change pas.' : 'même muscle, compatible avec ton matériel et tes zones sensibles.'}${sh.live ? '' : ' Ton choix est retenu pour toutes tes séances, même si ton programme est recalculé.'}</p>
+        <p class="small muted">${exLink(item.id)} · ${other ? 'choisis le muscle à travailler à la place. Pour aujourd’hui seulement, ton programme ne change pas.' : 'même muscle, compatible avec ton matériel et tes zones sensibles.'}${sh.live ? '' : ' Ton choix est retenu pour toutes tes séances, même si ton programme est recalculé.'}</p>
         ${other ? `<div class="chips" role="group" aria-label="Muscle à travailler">${MUSCLES.filter((m) => m.id !== item.muscle).map((m) => `<button class="chip" data-act="swap-muscle" data-m="${m.id}" aria-pressed="${sh.muscle === m.id}">${esc(m.label)}</button>`).join('')}</div>` : ''}
         ${sh.live && !other && plannedOf(item) && EXERCISE[plannedOf(item)] ? `<button class="btn soft" data-act="swap-restore">Remettre l’exercice prévu : ${esc(EXERCISE[plannedOf(item)].name)}</button>` : ''}
         ${sh.live && !other ? `<div class="segmented" role="group" aria-label="Durée du remplacement">
@@ -1284,9 +1313,9 @@ function sheetHtml() {
         </div>
         <p class="small muted">${sh.always ? 'Retenu pour tes prochaines séances aussi.' : 'Ton programme ne change pas.'} Les séries déjà validées sont conservées.</p>` : ''}
         ${alts.length ? `<div class="list">${alts.map((a) => `
-          <button class="row" data-act="swap-pick" data-id="${a.id}">
+          <div class="peek-line"><button class="row" data-act="swap-pick" data-id="${a.id}">
             <span class="lbl">${esc(a.name)}<br><span class="small muted">${a.t === 'c' ? 'Polyarticulaire' : 'Isolation'}${a.eq.length ? ' · ' + a.eq.map((q) => q.split('|').map((g) => EQUIPMENT.find((x) => x.id === g)?.label.toLowerCase()).join(' ou ')).join(', ') : ' · sans matériel'}</span></span>
-          </button>`).join('')}</div>` : other && !sh.muscle ? '' : '<p class="muted">Aucune alternative possible avec ton matériel.</p>'}
+          </button>${exPeek(a.id)}</div>`).join('')}</div>` : other && !sh.muscle ? '' : '<p class="muted">Aucune alternative possible avec ton matériel.</p>'}
         ${sh.live ? `<button class="btn soft" data-act="swap-other">${other ? 'Retour aux exercices du même muscle' : 'Travailler un autre muscle'}</button>` : ''}
         <button class="btn soft" data-act="sheet-close">Annuler</button>
       </div>
@@ -1328,7 +1357,7 @@ function sheetHtml() {
         <h2 style="font-size:1.375rem">Exercices remplacés</h2>
         ${prefs.length ? `<p class="small muted">Ces choix sont appliqués à chaque recalcul du programme, tant que l’exercice reste faisable.</p>
         <div class="list">${prefs.map(([from, to]) => `
-          <div class="row"><span class="lbl">${esc(EXERCISE[from]?.name || from)}<br><span class="small muted">→ ${esc(EXERCISE[to]?.name || to)}</span></span>
+          <div class="row"><span class="lbl">${exLink(from)}<br><span class="small muted">→ ${exLink(to)}</span></span>
           <button class="btn sm soft" data-act="pref-reset" data-id="${from}">Rétablir</button></div>`).join('')}</div>
         <button class="btn soft" data-act="pref-reset-all">Tout rétablir</button>` : '<p class="muted">Aucun pour l’instant. Utilise « Remplacer » dans une séance.</p>'}
         <button class="btn soft" data-act="sheet-close">Fermer</button>
@@ -1370,7 +1399,7 @@ function overlayLayer() {
   if (!layer) {
     layer = document.createElement('div');
     layer.id = 'overlay';
-    layer.innerHTML = '<div data-sheet-host></div><div data-toast-host role="status"></div>';
+    layer.innerHTML = '<div data-sheet-host></div><div data-preview-host></div><div data-toast-host role="status"></div>';
     document.body.appendChild(layer);
   }
   return layer;
@@ -1381,7 +1410,8 @@ function drawOverlay() {
   const host = layer.querySelector('[data-sheet-host]');
   layer.querySelector('[data-toast-host]').innerHTML = ui.toast ? `<div class="toast">${esc(ui.toast)}</div>` : '';
   const html = sheetHtml();
-  if (html === host.dataset.html) return;
+  drawPreview(layer.querySelector('[data-preview-host]'), host);
+  if (html === host.dataset.html) { animate(); return; }
   const wasOpen = !!host.firstElementChild;
   const active = document.activeElement;
   const inside = host.contains(active) ? focusKey(active) : null;
@@ -1402,6 +1432,21 @@ function drawOverlay() {
     if (!focusOn(app, opener)) focusTitle(app);
     opener = null;
   }
+  animate();
+}
+
+// L'aperçu a son propre calque : il s'ouvre au-dessus d'une feuille sans la refermer.
+let previewOpener = null;
+function drawPreview(host, sheetHost) {
+  const html = previewHtml();
+  app.inert = !!(html || ui.sheet);
+  sheetHost.inert = !!html;
+  if (html === (host.dataset.html || '')) return;
+  if (!host.firstElementChild) previewOpener = document.activeElement;
+  host.innerHTML = html;
+  host.dataset.html = html;
+  if (html) focusTitle(host);
+  else if (previewOpener?.isConnected) previewOpener.focus({ preventScroll: true });
 }
 
 // ---------- Navigation ----------
@@ -1468,11 +1513,11 @@ function render(opts = {}) {
   const key = location.hash;
   const sameScreen = key === lastRoute;
   const y = window.scrollY;
-  if (!sameScreen) { ui.sheet = null; opener = null; }
+  if (!sameScreen) { ui.sheet = null; ui.preview = null; opener = null; }
   const focused = app.contains(document.activeElement) ? focusKey(document.activeElement) : null;
   const hadFocus = app.contains(document.activeElement);
   app.innerHTML = html;
-  app.inert = !!ui.sheet;
+  app.inert = !!(ui.sheet || ui.preview);
   window.scrollTo(0, sameScreen ? y : 0);
   // Même écran : on rend le focus au même contrôle. Sinon, ou s'il a disparu : le titre.
   if (!sameScreen) focusTitle(app);
@@ -1492,6 +1537,8 @@ function refreshCta() {
 }
 
 const actions = {
+  'ex-preview': (el) => { ui.preview = el.dataset.id; drawOverlay(); },
+  'preview-close': closePreview,
   start: () => { draft = null; go('#/questionnaire/1'); },
   pick: (el) => { draft[el.dataset.key] = el.dataset.val; render(); },
   'apply-reco': () => {
@@ -2059,6 +2106,9 @@ document.addEventListener('click', (e) => {
   if (fn) { e.preventDefault(); fn(el); }
 });
 
+// « Consignes » qu'on ouvre : l'animation démarre.
+document.addEventListener('toggle', animate, true);
+
 document.addEventListener('input', (e) => {
   const el = e.target;
   if (el.matches('[data-builder-name]') && ui.builder) ui.builder.sessions[ui.builder.cur].name = el.value;
@@ -2145,7 +2195,9 @@ document.addEventListener('change', async (e) => {
 document.addEventListener('keydown', (e) => {
   // Les points et barres des graphiques se valident aussi au clavier.
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('svg [data-act="readout"]')) { e.preventDefault(); actions.readout(e.target); }
-  if (e.key === 'Escape' && ui.sheet) { ui.sheet = null; drawOverlay(); }
+  if (e.key !== 'Escape') return;
+  if (ui.preview) closePreview();
+  else if (ui.sheet) { ui.sheet = null; drawOverlay(); }
 });
 
 window.addEventListener('hashchange', render);
