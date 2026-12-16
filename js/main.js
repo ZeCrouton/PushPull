@@ -767,7 +767,7 @@ function liveWork(L) {
 
   const restBlock = `
       <div style="display:flex;flex-direction:column;gap:6px">
-        <span class="small" style="text-align:center"><b>${started ? 'Repos entre les séries' : 'Choisis ton repos pour cet exercice'}</b> <span class="muted">· conseillé : ${restLabel(item.restRec)}</span></span>
+        <span class="small" style="text-align:center"><b>Choisis ton repos pour cet exercice</b> <span class="muted">· conseillé : ${restLabel(item.restRec)}</span></span>
         <div class="chips" style="justify-content:center" role="group" aria-label="Temps de repos entre les séries">
           ${[...new Set([...REST_CHOICES, item.restRec, item.rest])].sort((x, y) => x - y).map((v) => `<button class="chip" data-act="rest-set" data-s="${v}" aria-pressed="${v === item.rest}">${restLabel(v)}</button>`).join('')}
         </div>
@@ -796,7 +796,6 @@ function liveWork(L) {
       ${loaded ? stepper('kg', 'load-step', perDumbbell(ex) ? 'kg par haltère' : 'kg', set.kg.replace('.', ','), `Diminuer la charge de ${fmtKg(item.plan.step)} kg`, `Augmenter la charge de ${fmtKg(item.plan.step)} kg`) : ''}
       ${stepper('reps', 'reps-step', sec ? 'secondes' : 'répétitions', set.reps, sec ? '5 secondes de moins' : 'Une répétition de moins', sec ? '5 secondes de plus' : 'Une répétition de plus')}
       <span class="small muted" style="text-align:center">Garde ${L.rir} rép. en réserve</span>
-      ${started ? restBlock : ''}
       ${!started && item.plan.warmup.length && state.settings.warmup !== false ? `<span class="small" style="text-align:center"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
     </div>` : `<div class="notice ok"><span><b>Toutes les séries sont faites.</b></span></div>`}
     ${set && !started ? `${coach(tip, item.plan.up ? 'wow' : 'smile')}<p class="small muted hide-bd">${esc(tip)}</p>` : ''}
@@ -1002,7 +1001,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.14</b>
+      <b>PushPull · version 1.8.15</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
