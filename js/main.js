@@ -828,6 +828,7 @@ function liveRest(L) {
   const nextItem = complete ? L.items[L.idx + 1] : item;
   const j = nextItem ? nextItem.log.findIndex((x) => !x.done) : -1;
   const last = item.log.map((x) => x.done).lastIndexOf(true);
+  const upcoming = L.items.map((it, k) => ({ it, n: k + 1 })).filter(({ it, n }) => n - 1 >= L.idx && it.log.some((x) => !x.done));
   return `
   <main class="screen live">
     ${liveTopbar(L)}
@@ -842,6 +843,11 @@ function liveRest(L) {
       <b style="font-size:1rem">${esc(EXERCISE[nextItem.id].name)}</b>
       <b style="font-family:var(--head);font-size:1.75rem">${esc(setLabel(nextItem, nextItem.log[j]))}</b>
     </div>` : ''}
+    ${upcoming.length ? `
+    <details class="card flat" style="gap:8px">
+      <summary style="cursor:pointer;font-weight:600">Voir les exercices suivants</summary>
+      <div class="list">${upcoming.map(({ it, n }) => `<div class="row"><span class="lbl">${n}. ${esc(EXERCISE[it.id].name)}${it === nextItem ? ' <span class="badge accent">ensuite</span>' : ''}</span><span class="val">${it.log.filter((x) => !x.done).length} × ${it.min === it.max ? it.min : `${it.min}–${it.max}`}${it.unit === 'sec' ? ' s' : ''}</span></div>`).join('')}</div>
+    </details>` : ''}
     ${last >= 0 ? `
     <div class="list"><button class="row" data-act="rest-fix">
       <span class="lbl">${T('set')} ${last + 1} : ${esc(setLabel(item, item.log[last]))}</span><span class="val">Corriger</span>${icon.edit(16)}
@@ -990,7 +996,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.12</b>
+      <b>PushPull · version 1.8.13</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
