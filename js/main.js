@@ -673,6 +673,7 @@ function liveItem(e, s) {
   const plan = prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload });
   return {
     ...e,
+    restRec: e.rest,
     plan,
     previous: last ? last.sets : [],
     log: Array.from({ length: e.sets }, () => ({ kg: plan.kg !== '' ? String(plan.kg) : '', reps: String(plan.reps), done: false }))
@@ -708,12 +709,16 @@ function planLine(item, plan) {
 
 const restLeft = () => (state.live?.rest ? Math.max(0, Math.ceil((state.live.rest.endsAt - Date.now()) / 1000)) : 0);
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+// Temps de repos courants en musculation (en secondes), le conseillé de l'exercice s'y ajoute s'il n'y est pas.
+const REST_CHOICES = [30, 45, 60, 90, 120, 180, 300];
+const restLabel = (sec) => (sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)} min${sec % 60 ? ` ${sec % 60}` : ''}`);
 
 // Séance guidée : deux états seulement, « je fais ma série » et « je me repose ».
 function viewLive() {
   const L = state.live;
   // Séance commencée avec une ancienne version : on calcule la consigne manquante.
   L.items.forEach((it) => { if (!it.plan) it.plan = prescribe(it, state.log, { profile: state.profile, rir: L.rir, deload: L.deload }); });
+  L.items.forEach((it) => { if (it.restRec == null) it.restRec = it.rest; });
   return restLeft() ? liveRest(L) : liveWork(L);
 }
 
@@ -781,6 +786,12 @@ function liveWork(L) {
       ${loaded ? stepper('kg', 'load-step', perDumbbell(ex) ? 'kg par haltère' : 'kg', set.kg.replace('.', ','), `Diminuer la charge de ${fmtKg(item.plan.step)} kg`, `Augmenter la charge de ${fmtKg(item.plan.step)} kg`) : ''}
       ${stepper('reps', 'reps-step', sec ? 'secondes' : 'répétitions', set.reps, sec ? '5 secondes de moins' : 'Une répétition de moins', sec ? '5 secondes de plus' : 'Une répétition de plus')}
       <span class="small muted" style="text-align:center">Garde ${L.rir} rép. en réserve</span>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="small" style="text-align:center"><b>Repos entre les séries</b> <span class="muted">· conseillé : ${restLabel(item.restRec)}</span></span>
+        <div class="chips" style="justify-content:center" role="group" aria-label="Temps de repos entre les séries">
+          ${[...new Set([...REST_CHOICES, item.restRec, item.rest])].sort((x, y) => x - y).map((v) => `<button class="chip" data-act="rest-set" data-s="${v}" aria-pressed="${v === item.rest}">${restLabel(v)}</button>`).join('')}
+        </div>
+      </div>
       ${!started && item.plan.warmup.length && state.settings.warmup !== false ? `<span class="small" style="text-align:center"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
     </div>` : `<div class="notice ok"><span><b>Toutes les séries sont faites.</b></span></div>`}
     ${set && !started ? `${coach(tip, item.plan.up ? 'wow' : 'smile')}<p class="small muted hide-bd">${esc(tip)}</p>` : ''}
@@ -975,7 +986,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.8.10</b>
+      <b>PushPull · version 1.8.11</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1751,6 +1762,7 @@ const actions = {
   },
   'live-next': () => { const L = state.live; if (L.idx < L.items.length - 1) { L.idx++; persist(); lastRoute = null; render(); } },
   'live-prev': () => { const L = state.live; if (L.idx > 0) { L.idx--; persist(); lastRoute = null; render(); } },
+  'rest-set': (el) => { const item = state.live.items[state.live.idx]; const v = Number(el.dataset.s); if (v > 0) { item.rest = v; persist(); render(); } },
   'rest-add': () => { const r = state.live.rest; if (r) { r.endsAt += 15000; r.total += 15; persist(); tick(); } },
   'rest-skip': () => { endRest(); persist(); render(); },
   'rest-fix': () => {
