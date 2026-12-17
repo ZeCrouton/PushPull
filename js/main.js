@@ -3,7 +3,7 @@
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
 import { generate, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, BLOCK_WEEKS } from './engine.js';
 import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
-import { EXERCISE } from './exercises.js';
+import { EXERCISE, EXERCISES } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
 import { coachTips, tipOfDay, recommendedDays, frequencyAdvice } from './coach.js';
@@ -587,6 +587,7 @@ function viewLogEntry(i) {
       return `
       <article class="ex" style="gap:8px">
         <span class="ex-name">${exLink(x.id)}</span>
+        <button class="btn sm soft" data-act="log-ex-swap" data-i="${i}" data-e="${e}">Changer d’exercice</button>
         ${x.sets.map((s, k) => `
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span class="small muted" style="flex:1;white-space:nowrap">Série ${k + 1}</span>
@@ -596,6 +597,7 @@ function viewLogEntry(i) {
         <div style="display:flex;gap:8px">
           <button class="btn sm soft" data-act="log-set-add" data-i="${i}" data-e="${e}">+ Ajouter une série</button>
           ${x.sets.length > 1 ? `<button class="btn sm ghost" data-act="log-set-remove" data-i="${i}" data-e="${e}">Retirer la dernière</button>` : ''}
+          ${l.exercises.length > 1 ? `<button class="btn sm ghost" data-act="log-ex-remove-ask" data-i="${i}" data-e="${e}">Retirer l’exercice</button>` : ''}
         </div>
       </article>`;
     }).join('')}
@@ -1030,7 +1032,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.10.7</b>
+      <b>PushPull · version 1.10.8</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1317,6 +1319,26 @@ function sheetHtml() {
             <span class="lbl">${esc(a.name)}<br><span class="small muted">${a.t === 'c' ? 'Polyarticulaire' : 'Isolation'}${a.eq.length ? ' · ' + a.eq.map((q) => q.split('|').map((g) => EQUIPMENT.find((x) => x.id === g)?.label.toLowerCase()).join(' ou ')).join(', ') : ' · sans matériel'}</span></span>
           </button>${exPeek(a.id)}</div>`).join('')}</div>` : other && !sh.muscle ? '' : '<p class="muted">Aucune alternative possible avec ton matériel.</p>'}
         ${sh.live ? `<button class="btn soft" data-act="swap-other">${other ? 'Retour aux exercices du même muscle' : 'Travailler un autre muscle'}</button>` : ''}
+        <button class="btn soft" data-act="sheet-close">Annuler</button>
+      </div>
+    </div>`;
+  }
+  if (sh.type === 'logswap') {
+    const entry = state.log[sh.i];
+    const x = entry?.exercises?.[sh.e];
+    if (!x) return '';
+    const others = new Set(entry.exercises.filter((_, k) => k !== sh.e).map((y) => y.id));
+    const list = EXERCISES.filter((a) => a.m === sh.muscle && !others.has(a.id)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    return `
+    <div class="sheet-bg" data-act="sheet-close">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Changer l’exercice" data-stop>
+        <h2 style="font-size:1.375rem">Changer d’exercice</h2>
+        <p class="small muted">${exLink(x.id)} · choisis l’exercice que tu as vraiment fait. Tes séries sont conservées.</p>
+        <div class="chips" role="group" aria-label="Muscle">${MUSCLES.map((m) => `<button class="chip" data-act="logswap-muscle" data-m="${m.id}" aria-pressed="${sh.muscle === m.id}">${esc(m.label)}</button>`).join('')}</div>
+        <div class="list">${list.map((a) => `
+          <button class="row" data-act="logswap-pick" data-id="${a.id}">
+            <span class="lbl">${esc(a.name)}${a.id === x.id ? '<br><span class="small muted">Exercice actuel</span>' : ''}</span>
+          </button>`).join('')}</div>
         <button class="btn soft" data-act="sheet-close">Annuler</button>
       </div>
     </div>`;
@@ -1930,6 +1952,40 @@ const actions = {
     persist();
     if (route().name === 'bilan') go('#/accueil'); else if (route().name === 'journal') go('#/progres'); else render();
     toast('Séance supprimée');
+  },
+  'log-ex-swap': (el) => {
+    const x = state.log[Number(el.dataset.i)].exercises[Number(el.dataset.e)];
+    ui.sheet = { type: 'logswap', i: Number(el.dataset.i), e: Number(el.dataset.e), muscle: x.muscle || EXERCISE[x.id]?.m || MUSCLES[0].id };
+    drawOverlay();
+  },
+  'logswap-muscle': (el) => { ui.sheet.muscle = el.dataset.m; drawOverlay(); },
+  'logswap-pick': (el) => {
+    const sh = ui.sheet;
+    const x = state.log[sh.i].exercises[sh.e];
+    const ex = EXERCISE[el.dataset.id];
+    if (!ex) return;
+    x.id = ex.id; x.muscle = ex.m; x.unit = ex.u;
+    delete x.target;
+    ui.sheet = null;
+    persist();
+    drawOverlay();
+    render();
+    toast('Exercice corrigé');
+  },
+  'log-ex-remove-ask': (el) => {
+    const i = Number(el.dataset.i), e = Number(el.dataset.e);
+    const x = state.log[i].exercises[e];
+    ui.sheet = { type: 'confirm', title: 'Retirer cet exercice ?', text: `${EXERCISE[x.id]?.name || 'Cet exercice'} sera retiré de la séance. Tes records seront recalculés.`, ok: 'Retirer', danger: true, act: 'log-ex-remove', i, e };
+    drawOverlay();
+  },
+  'log-ex-remove': () => {
+    const { i, e } = ui.sheet;
+    state.log[i].exercises.splice(e, 1);
+    ui.sheet = null;
+    persist();
+    drawOverlay();
+    render();
+    toast('Exercice retiré');
   },
   'log-set-add': (el) => {
     const x = state.log[Number(el.dataset.i)].exercises[Number(el.dataset.e)];
