@@ -1133,14 +1133,15 @@ function viewSettings() {
     </div>
     <p class="group-title">Mes données</p>
     <div class="list">
-      <button class="row" data-act="export"><span class="lbl">Exporter une sauvegarde<span class="small muted" style="display:block;font-weight:400">${state.settings.backupAt ? (daysSince(state.settings.backupAt) < 1 ? 'Dernière : aujourd’hui' : `Dernière : il y a ${plural(daysSince(state.settings.backupAt), 'jour')}`) : 'Jamais sauvegardé'}</span></span>${icon.download(18)}</button>
-      <button class="row" data-act="import"><span class="lbl">Importer une sauvegarde</span>${icon.upload(18)}</button>
+      <button class="row" data-act="export"><span class="lbl">Sauvegarder mes données<span class="small muted" style="display:block;font-weight:400">${state.settings.backupAt ? (daysSince(state.settings.backupAt) < 1 ? 'Dernière : aujourd’hui' : `Dernière : il y a ${plural(daysSince(state.settings.backupAt), 'jour')}`) : 'Jamais sauvegardé'}</span></span>${icon.download(18)}</button>
+      <button class="row" data-act="import"><span class="lbl">Restaurer une sauvegarde<span class="small muted" style="display:block;font-weight:400">Choisis ton fichier de sauvegarde</span></span>${icon.upload(18)}</button>
+      <button class="row" data-act="backup-help"><span class="lbl">Comment ça marche ?</span></button>
       <button class="row" data-act="reset-ask" style="color:var(--danger-text)"><span class="lbl">Tout effacer</span>${icon.trash(18)}</button>
     </div>
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.18.1</b>
+      <b>PushPull · version 1.19.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1494,6 +1495,16 @@ function sheetHtml() {
             <span class="lbl">${esc(a.name)}${a.id === x.id ? '<br><span class="small muted">Exercice actuel</span>' : ''}</span>
           </button>`).join('')}</div>
         <button class="btn soft" data-act="sheet-close">Annuler</button>
+      </div>
+    </div>`;
+  }
+  if (sh.type === 'info') {
+    return `
+    <div class="sheet-bg" data-act="sheet-close">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(sh.title)}" data-stop>
+        <h2 style="font-size:1.375rem">${esc(sh.title)}</h2>
+        ${sh.lines.map((l) => `<p class="muted">${esc(l)}</p>`).join('')}
+        <button class="btn" data-act="sheet-close">Compris</button>
       </div>
     </div>`;
   }
@@ -2262,19 +2273,37 @@ const actions = {
     toast(st.id === 'bd' ? 'POW ! Style bande dessinée activé' : st.id === 'boxe' ? 'Ding ! Style ring de boxe activé' : 'Style original activé');
   },
   'backup-later': () => { const d = new Date(); d.setDate(d.getDate() + 7); state.settings.backupLater = todayISO(d); persist(); render(); },
-  export: () => {
-    state.settings.backupAt = todayISO();
-    persist();
-    const blob = new Blob([exportData(state)], { type: 'application/json' });
+  export: async () => {
+    const name = `pushpull-sauvegarde-${todayISO()}.json`;
+    const text = exportData(state);
+    const done = () => { state.settings.backupAt = todayISO(); persist(); if (route().name === 'accueil' || route().name === 'reglages') render(); };
+    // Téléphone : le menu de partage laisse choisir Drive, Mail, WhatsApp ou Fichiers, sans chercher un dossier.
+    const file = typeof File === 'function' ? new File([text], name, { type: 'application/json' }) : null;
+    if (file && matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Sauvegarde PushPull' });
+        done();
+        toast('Sauvegarde envoyée');
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return; // il a refermé le menu : rien n'est sauvegardé
+      }
+    }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `pushpull-sauvegarde-${todayISO()}.json`;
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-    toast('Sauvegarde exportée');
-    if (route().name === 'accueil' || route().name === 'reglages') render();
+    done();
+    ui.sheet = { type: 'info', title: 'Sauvegarde enregistrée', lines: [`Le fichier « ${name} » est dans le dossier Téléchargements de ton appareil.`, 'Pour ne pas le perdre, envoie-le-toi par mail ou WhatsApp, ou mets-le sur Drive.', 'Pour tout retrouver un jour : Restaurer une sauvegarde, puis choisis ce fichier.'] };
+    drawOverlay();
   },
+  'backup-help': () => { ui.sheet = { type: 'info', title: 'Sauvegarde : comment ça marche ?', lines: [
+    'Tes données sont seulement sur ce téléphone. La sauvegarde en fait un petit fichier à garder ailleurs.',
+    'Sauvegarder : un menu s’ouvre. Choisis Drive, Mail ou WhatsApp (envoie-le-toi) ou Fichiers. Sans menu, le fichier va dans Téléchargements.',
+    'Restaurer : touche « Restaurer une sauvegarde », puis choisis le fichier « pushpull-sauvegarde… » dans Téléchargements, Drive ou Fichiers récents.',
+    'Nouveau téléphone : envoie-toi le fichier, ouvre PushPull, puis Restaurer.'] }; drawOverlay(); },
   import: () => app.querySelector('[data-import-input]')?.click(),
   'reset-ask': () => { ui.sheet = { type: 'confirm', title: 'Tout effacer ?', text: 'Profil, programme et historique seront supprimés de cet appareil. Exporte une sauvegarde avant si tu veux les garder.', ok: 'Tout effacer', act: 'reset-confirm', danger: true }; drawOverlay(); },
   'reset-confirm': () => { state = reset(); draft = null; ui.sheet = null; applyLook(); go('#/bienvenue'); },
@@ -2502,7 +2531,7 @@ document.addEventListener('change', async (e) => {
       persist();
       applyLook();
       go('#/accueil');
-      toast('Sauvegarde importée');
+      toast('Données restaurées');
     } catch {
       toast('Ce fichier n’est pas une sauvegarde PushPull');
     }
