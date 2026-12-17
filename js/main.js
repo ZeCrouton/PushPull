@@ -2,7 +2,7 @@
 
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
 import { generate, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, BLOCK_WEEKS } from './engine.js';
-import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
+import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
 import { EXERCISE } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
@@ -1030,7 +1030,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.10.2</b>
+      <b>PushPull · version 1.10.3</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1570,6 +1570,11 @@ const actions = {
     }
     render();
   },
+  'toggle-plate': (el) => {
+    const v = Number(el.dataset.val);
+    draft.disques = draft.disques.includes(v) ? draft.disques.filter((x) => x !== v) : [...draft.disques, v];
+    render();
+  },
   'toggle-eq': (el) => {
     const id = el.dataset.val;
     draft.materiel = draft.materiel.includes(id) ? draft.materiel.filter((x) => x !== id) : [...draft.materiel, id];
@@ -1655,7 +1660,7 @@ const actions = {
       const step = item.unit === 'sec' ? 5 : 1;
       it.reps = Math.max(1, Math.min(item.unit === 'sec' ? 600 : 100, now + dir * step));
     } else {
-      it.kg = Math.min(500, roundLoad(ex, now ? now + dir * increment(ex) : 0));
+      it.kg = Math.min(500, now ? stepLoad(ex, now, dir) : 0);
     }
     render();
   },
@@ -1809,11 +1814,11 @@ const actions = {
     if (rest.length && hasLoad(EXERCISE[item.id]) && kg > 0 && item.unit === 'reps') {
       const ex = EXERCISE[item.id];
       if (done >= target + 3) {
-        const next = roundLoad(ex, kg + item.plan.step);
+        const next = stepLoad(ex, kg, 1, item.plan.step);
         rest.forEach((x) => { x.kg = String(next); });
         adjust = `Trop facile : ${fmtKg(next)} kg pour la suite`;
       } else if (done <= target - 3) {
-        const next = roundLoad(ex, kg - item.plan.step);
+        const next = stepLoad(ex, kg, -1, item.plan.step);
         if (next < kg) { rest.forEach((x) => { x.kg = String(next); }); adjust = `Un peu lourd : ${fmtKg(next)} kg pour la suite`; }
       }
     }
@@ -1834,7 +1839,7 @@ const actions = {
     const pending = item.log.filter((x) => !x.done);
     if (!pending.length) return;
     const base = Number(pending[0].kg) || Number(item.plan.kg) || 0;
-    const next = Math.max(0, roundLoad(ex, base + Number(el.dataset.dir) * item.plan.step));
+    const next = Math.max(0, stepLoad(ex, base, Number(el.dataset.dir), item.plan.step));
     if (next === base) return;
     pending.forEach((x) => { x.kg = String(next); });
     item.plan = { ...item.plan, kg: next, edited: true, warmup: warmupFor(item, next) };

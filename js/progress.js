@@ -1,6 +1,7 @@
 // Suivi des performances : dernières séries, suggestion de charge, records, volumes.
 
 import { EXERCISE } from './exercises.js';
+import { hasPlates, reachable, nearest, stepOn } from './plates.js';
 
 const LOADED = ['barre', 'barre_ez', 'trap_bar', 'halteres', 'kettlebell', 'disque', 'gilet_leste', 'poulie', 'machines', 'smith', 'presse', 'leg_ext_curl', 'butterfly'];
 
@@ -101,8 +102,34 @@ export function roundLoad(ex, kg) {
   else if (has('poulie')) { step = 2.5; min = 2.5; }
   else if (has('halteres')) { step = 2; min = 2; }
   else if (has('kettlebell')) { step = 4; min = 8; }
+  // Barre chargée de disques : on ne propose que ce que les disques de l'utilisateur permettent.
+  const bar = platesBar(ex);
+  if (bar !== null && kg > 0) return nearest(reachable(bar), kg);
   return Math.max(min, Math.round(kg / step) * step);
 }
+
+// Poids de la barre quand l'exercice se charge avec des disques de chaque côté, sinon null.
+function platesBar(ex) {
+  if (!hasPlates()) return null;
+  const g = gearOf(ex);
+  if (g.includes('halteres') && !g.includes('barre') && !g.includes('barre_ez')) return null;
+  if (g.includes('landmine')) return 5;
+  if (g.includes('smith')) return 10;
+  if (g.includes('trap_bar') && !g.includes('halteres')) return 20;
+  if (g.includes('barre')) return ['curl_barre', 'barre_front'].includes(ex.id) ? 10 : 20;
+  if (g.includes('barre_ez')) return 10;
+  return null;
+}
+
+// Charge suivante ou précédente réalisable (boutons + et −, progression).
+export function stepLoad(ex, kg, dir, step = increment(ex)) {
+  const bar = platesBar(ex);
+  if (bar !== null && kg > 0) return stepOn(reachable(bar), kg, dir);
+  if (bar !== null && dir > 0) return reachable(bar)[0];
+  return roundLoad(ex, kg + dir * step);
+}
+
+
 
 // Charge de travail pour un nombre de répétitions en gardant « rir » en réserve (Epley inversée).
 // Première fois sur un exercice : on démarre à 75 % de l'estimation, la progression fait le reste.
@@ -134,7 +161,7 @@ export function prescribe(item, log, { profile, rir = 2, deload = false }) {
       out.kg = roundLoad(ex, top * f); out.reps = item.min;
       out.text = `Reprise après ${Math.round(days / 7)} semaines sans cet exercice : on repart un peu plus léger (${fmtKg(out.kg)} kg), puis la charge remonte séance après séance.`;
     } else if (atTop.length >= item.sets && minReps >= item.max) {
-      out.kg = roundLoad(ex, top + increment(ex)); out.reps = item.min; out.up = true;
+      out.kg = stepLoad(ex, top, 1); out.reps = item.min; out.up = true;
       out.text = `Tu as fait ${item.max} ${unitWord} partout la dernière fois : on monte à ${fmtKg(out.kg)} kg et on repart à ${item.min} ${unitWord}`;
     } else {
       out.kg = top; out.reps = Math.min(item.max, Math.max(item.min, minReps + 1));

@@ -2,6 +2,7 @@
 
 import { LEVELS, GOALS, EQUIPMENT, EQUIPMENT_GROUPS, EQUIPMENT_PRESETS, MULTI_BENCH, MUSCLES, ZONES, HEALTH_QUESTIONS, WEEKDAYS, BALANCE, MUSCLE } from './data.js';
 import { esc, icon, bodyMap } from './ui.js';
+import { PLATE_SIZES } from './plates.js';
 import { frequencyAdvice, recommendedDays, recommendedMinutes } from './coach.js';
 
 const option = (key, o, current) => `
@@ -144,6 +145,12 @@ export const STEPS = [
           ${d.materiel.includes('butterfly') ? num('butterflyMax', 'Butterfly : charge max', d.butterflyMax, 'kg', 5, 300) : ''}
         </div>
         <p class="small muted" style="margin-top:-6px">Facultatif : la pile ou les plaques les plus lourdes. L’app ne proposera jamais plus.</p>` : ''}
+        ${g.id === 'libres' && ['barre', 'barre_ez', 'trap_bar', 'smith', 'landmine'].some((id) => d.materiel.includes(id)) ? `
+        <div style="border-left:3px solid var(--accent);padding-left:12px;display:flex;flex-direction:column;gap:8px">
+          <p class="small muted">Disques que tu as (en kg) · l’app ne proposera que des charges réalisables avec</p>
+          <div class="chips">${PLATE_SIZES.map((v) => `<button class="chip" data-act="toggle-plate" data-val="${v}" aria-pressed="${(d.disques || []).includes(v)}">${String(v).replace('.', ',')}</button>`).join('')}</div>
+          <p class="small muted">Facultatif. Les disques vont par paires, un de chaque côté.</p>
+        </div>` : ''}
         ${g.id === 'libres' && (d.materiel.includes('halteres') || d.materiel.includes('kettlebell')) ? `
         <div class="grid2">
           ${d.materiel.includes('halteres') ? num('halteresMax', 'Haltères : charge max', d.halteresMax, 'kg', 1, 100) : ''}

@@ -1,5 +1,7 @@
 // Stockage local : tout reste sur l'appareil, aucun compte, aucun serveur.
 
+import { setPlates } from './plates.js';
+
 const KEY = 'pushpull.v1';
 
 export const DEFAULT_PROFILE = {
@@ -20,6 +22,7 @@ export const DEFAULT_PROFILE = {
   presseMax: '',
   legMax: '',
   butterflyMax: '',
+  disques: [],
   presetMateriel: null,
   bancMulti: false,
   musclesMode: 'all',
@@ -35,6 +38,7 @@ export function load() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fresh();
     const data = JSON.parse(raw);
+    setPlates((data.profile || {}).disques);
     return { ...fresh(), ...data, profile: { ...DEFAULT_PROFILE, ...(data.profile || {}) }, settings: { ...fresh().settings, ...(data.settings || {}) } };
   } catch {
     return fresh();
@@ -44,6 +48,7 @@ export function load() {
 export function save(state) {
   try {
     const { profile, program, startDate, settings, log, onboarded, live, customDay, customWeek } = state;
+    setPlates(profile.disques);
     localStorage.setItem(KEY, JSON.stringify({ profile, program, startDate, settings, log, onboarded, live, customDay, customWeek }));
     return true;
   } catch {
