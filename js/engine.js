@@ -47,6 +47,8 @@ const LEVEL_DIFF = { debutant: 1, intermediaire: 2, avance: 3 };
 const LEVEL_RIR = { debutant: 3, intermediaire: 2, avance: 1 };
 
 export const BLOCK_WEEKS = 6;
+// Ischios et fessiers : un composé puis une isolation (leg curl, abduction) ; épaules : un développé puis élévations.
+const SEQ = { ischios: 'cic', fessiers: 'cic', epaules: 'cii' };
 const WORK_SEC = 35;
 const WARMUP_MIN = 8;
 
@@ -87,7 +89,11 @@ export function candidates(muscle, ctx, { allowHarder = true, keepEasier = false
     base = base.filter((e) => !(e.r && ids.has(e.r)));
   }
   // Les variantes de dépannage (sans matériel) passent après celles qui utilisent le matériel.
-  const order = (list) => [...list].sort((a, b) => (a.fb - b.fb) || (b.boost - a.boost) || (ctx.level === 'debutant' || ctx.prudent ? a.d - b.d : 0));
+  // Composés : les fondamentaux d'abord. Isolation : le matériel dédié d'abord, puis les classiques.
+  const order = (list) => [...list].sort((a, b) => (a.fb - b.fb)
+    || (a.t === 'i' && b.t === 'i' ? b.boost - a.boost : 0)
+    || (a.pr - b.pr)
+    || (ctx.level === 'debutant' || ctx.prudent ? a.d - b.d : 0));
   const ok = order(base.filter((e) => e.d <= ctx.maxDiff));
   if (ok.length || !allowHarder) return ok;
   // Aucun exercice au bon niveau : on accepte le palier au-dessus (jamais au-delà pour un profil prudent).
@@ -181,6 +187,7 @@ export function generate(profile) {
   const occurrence = {};
   const built = live.map((s, i) => {
     const used = new Set();
+    const sessionPatterns = new Set();
     const items = [];
     const muscles = Object.keys(s.plan).sort((a, b) => rank(a, p) - rank(b, p));
     for (const m of muscles) {
@@ -193,31 +200,35 @@ export function generate(profile) {
       // Les variantes de dépannage ne servent que s'il n'y a rien de mieux.
       const list = all.some((e) => !e.fb) ? all.filter((e) => !e.fb) : all;
       if (!list.length) continue;
-      const k = Math.min(list.length, sets <= 4 ? 1 : sets <= 8 ? 2 : 3, Math.ceil(sets / 2));
+      // Au moins 3 séries par exercice : mieux vaut moins d'exercices bien dosés.
+      const k = Math.min(list.length, 3, Math.max(1, Math.ceil(sets / 4)));
       const compounds = list.filter((e) => e.t === 'c');
       const isos = list.filter((e) => e.t === 'i');
       const picks = [];
       // Un schéma de mouvement différent de ceux déjà choisis, si possible.
       const fresh = (pool) => pool.filter((e) => !picks.includes(e) && !picks.some((x) => x.p === e.p));
+      // Évite aussi un schéma déjà présent dans la séance (ex. deux charnières de hanche).
+      const freshS = (pool) => fresh(pool).filter((e) => !sessionPatterns.has(e.p));
       const take = (pool) => {
-        const from = [fresh(pool), fresh(list), pool.filter((e) => !picks.includes(e))].find((x) => x.length);
+        const from = [freshS(pool), fresh(pool), freshS(list), fresh(list), pool.filter((e) => !picks.includes(e))].find((x) => x.length);
         if (!from) return false;
         picks.push(from[r % from.length]);
         return true;
       };
       // Gros muscles : on commence par un polyarticulaire, puis on varie.
-      const seq = BIG.includes(m) ? [compounds, compounds, isos] : [isos, isos, compounds];
+      const seq = SEQ[m] === 'cic' ? [compounds, isos, compounds] : SEQ[m] === 'cii' ? [compounds, isos, isos] : BIG.includes(m) ? [compounds, compounds, isos] : [isos, isos, compounds];
       for (let j = 0; j < k; j++) {
         if (!(take(seq[j]) || take(isos) || take(compounds))) break;
       }
       // Remplacements de l'utilisateur : le préféré prend exactement la place de l'original.
-      const chosen = withPrefs(picks, pool, used, p.remplacements);
+      const chosen = withPrefs(picks, candidates(m, ctx, { keepEasier: true }), used, p.remplacements);
       let rest = sets;
       chosen.forEach((ex, j) => {
         if (!ex) return;
         const s2 = j === chosen.length - 1 ? rest : Math.ceil(rest / (chosen.length - j));
         rest -= s2;
         used.add(ex.id);
+        sessionPatterns.add(ex.p);
         items.push(prescription(ex, Math.min(5, s2), m, ctx));
       });
     }
@@ -227,7 +238,10 @@ export function generate(profile) {
   });
 
   // Ajustement fin de la durée.
-  for (const s of built) trimmed += fitDuration(s, duree, p);
+  // Nombre de séances où chaque muscle apparaît : on coupe d'abord ce qui revient ailleurs dans la semaine.
+  const presence = {};
+  built.forEach((s) => new Set(s.exercises.map((e) => e.muscle)).forEach((m) => { presence[m] = (presence[m] || 0) + 1; }));
+  for (const s of built) trimmed += fitDuration(s, duree, p, presence);
   built.forEach((s) => { s.minutes = estimate(s); });
 
   const totalSets = {};
@@ -331,7 +345,7 @@ function fitPlan(s, duree, ctx) {
   const total = muscles.reduce((t, m) => t + s.plan[m], 0);
   if (total <= capacity) return 0;
   const prio = (m) => (ctx.p.muscles?.[m] || 0) === 2;
-  const weight = (m) => (prio(m) ? 1.25 : 1);
+  const weight = (m) => (prio(m) ? 1.25 : 1) * (BIG.includes(m) ? 1.15 : 0.8);
   const weighted = muscles.reduce((t, m) => t + s.plan[m] * weight(m), 0);
   const factor = capacity / weighted;
   let removed = 0;
@@ -363,19 +377,36 @@ export function estimate(s) {
   return Math.round(WARMUP_MIN + work + s.exercises.length);
 }
 
-// Réduit le volume d'une séance trop longue, en protégeant les muscles prioritaires.
-function fitDuration(s, duree, p) {
+// Réduit le volume d'une séance trop longue : on coupe d'abord ce qui compte le moins
+// (isolation des petits muscles), on garde 3 séries sur les composés des gros muscles,
+// et les muscles prioritaires passent en dernier.
+function fitDuration(s, duree, p, presence = {}) {
   let removed = 0;
   const prio = (e) => (p.muscles?.[e.muscle] || 0) === 2;
-  for (let guard = 0; guard < 200 && estimate(s) > duree; guard++) {
-    const pool = s.exercises.filter((e) => !prio(e));
-    const src = pool.length ? pool : s.exercises;
-    const shrinkable = src.filter((e) => e.sets > 2).sort((a, b) => b.sets - a.sets);
-    if (shrinkable.length) { shrinkable[0].sets--; removed++; continue; }
+  const big = (e) => BIG.includes(e.muscle);
+  const comp = (e) => EXERCISE[e.id].t === 'c';
+  const value = (e) => (prio(e) ? 4 : 0) + (big(e) ? 2 : 0) + (comp(e) ? 1 : 0);
+  const start = new Map(s.exercises.map((e) => [e, e.sets]));
+  const floor = (e) => Math.min(start.get(e), big(e) && comp(e) ? 3 : 2);
+  const cheapest = (list) => [...list].sort((a, b) => value(a) - value(b) || b.sets - a.sets || order(b, p) - order(a, p))[0];
+  const sameMuscle = (e) => s.exercises.some((x) => x !== e && x.muscle === e.muscle);
+  for (let guard = 0; guard < 300 && estimate(s) > duree; guard++) {
+    const above = s.exercises.filter((e) => e.sets > floor(e));
+    if (above.length) { cheapest(above).sets--; removed++; continue; }
+    // Tous au plancher : on retire un exercice en double d'un muscle, ou une isolation de petit muscle.
+    const spare = s.exercises.filter((e) => !prio(e) && (sameMuscle(e) || (!big(e) && !comp(e))));
+    if (spare.length && s.exercises.length > 1) {
+      const elsewhere = spare.filter((e) => sameMuscle(e) || (presence[e.muscle] || 0) > 1);
+      const v = cheapest(elsewhere.length ? elsewhere : spare);
+      if (!sameMuscle(v)) presence[v.muscle] = (presence[v.muscle] || 1) - 1;
+      removed += v.sets;
+      s.exercises.splice(s.exercises.indexOf(v), 1);
+      continue;
+    }
+    const two = s.exercises.filter((e) => e.sets > 2);
+    if (two.length) { cheapest(two).sets--; removed++; continue; }
     if (s.exercises.length <= 1) break;
-    // Toutes à 2 séries : on retire l'isolation la moins prioritaire.
-    const victims = [...src].sort((a, b) => (EXERCISE[b.id].t === 'i') - (EXERCISE[a.id].t === 'i') || order(b, p) - order(a, p));
-    const v = victims[0];
+    const v = cheapest(s.exercises);
     removed += v.sets;
     s.exercises.splice(s.exercises.indexOf(v), 1);
   }

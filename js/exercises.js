@@ -355,10 +355,30 @@ const PATTERNS = {
 const FALLBACKS = ['rowing_table', 'ytw', 'dips_chaise', 'curl_serviette', 'squat_pdc', 'pont_ischios_sol', 'chaise'];
 
 // Exercices mis en avant quand l'utilisateur possède le matériel dédié.
-const BOOSTED = ['curl_pupitre', 'pec_deck', 'leg_ext', 'leg_curl', 'roulette', 'roulette_genoux', 'releve_genoux_chaise', 'crunch_swiss', 'russian_twist', 'slam_ball', 'pompes_poignees', 'pompes_lestees', 'rowing_trx', 'leg_curl_swiss', 'sdt_trap', 'landmine_press'];
+const BOOSTED = ['curl_pupitre', 'pec_deck', 'leg_ext', 'leg_curl', 'roulette', 'roulette_genoux', 'releve_genoux_chaise', 'crunch_swiss', 'pompes_poignees', 'pompes_lestees', 'rowing_trx', 'leg_curl_swiss', 'sdt_trap', 'landmine_press'];
+
+// Ordre de préférence d'un coach : les fondamentaux d'abord, les variantes ensuite.
+// Composés : cet ordre prime. Isolation : le matériel dédié passe devant, puis cet ordre.
+const PRIORITY = [
+  'dc_barre', 'dc_halteres', 'di_halteres', 'di_barre', 'presse_pecs', 'dc_smith', 'dips', 'pompes_lestees', 'dips_anneaux', 'pompes', 'pompes_trx', 'pompes_poignees', 'dc_elastique', 'pompes_inclinees', 'bosu_pompes',
+  'pec_deck', 'ecarte_poulie', 'ecarte_halteres', 'ecarte_elastique', 'pap_serrage', 'barre_pecs',
+  'tractions', 'tirage_vertical', 'rowing_barre', 'rowing_haltere', 'rowing_poulie', 'rowing_machine', 'tractions_lestees', 'tractions_assistees', 'rowing_landmine', 'rowing_trx', 'rowing_inverse', 'rowing_kb', 'tirage_vertical_elastique', 'tirage_elastique', 'ext_tirage', 'rowing_table', 'pullover', 'pap_flanc',
+  'dm_halteres', 'dm_barre', 'dm_machine', 'landmine_press', 'pike_pushup', 'dm_elastique',
+  'elev_lat', 'elev_lat_poulie', 'face_pull', 'oiseau', 'elev_lat_elastique', 'face_pull_elastique', 'ytw', 'ext_ecarte', 'elev_front_disque',
+  'squat_barre', 'presse', 'squat_goblet', 'fentes_bulgares', 'squat_smith', 'fentes', 'sdt_trap', 'step_up', 'squat_elastique', 'disque_fente', 'bosu_squat', 'squat_pdc', 'box_jump', 'leg_ext', 'chaise',
+  'sdt_roumain_barre', 'sdt_roumain_halt', 'sdt', 'leg_curl', 'leg_curl_swiss', 'pont_1jambe', 'leg_curl_trx', 'disque_curl', 'leg_curl_elastique', 'pap_leg_curl', 'pont_ischios_sol',
+  'hip_thrust_barre', 'hip_thrust_halt', 'swing_kb', 'abduction_machine', 'kick_poulie', 'abduction_elastique', 'pont_fessier', 'marche_laterale', 'pont_mini_bande', 'ballon_pont', 'lest_abduction', 'lest_kickback',
+  'dc_serre', 'dips_triceps', 'pompes_serrees', 'dips_banc', 'dips_chaise', 'ext_poulie', 'barre_front', 'ext_nuque', 'kickback', 'ext_triceps_trx', 'ext_elastique', 'barre_triceps',
+  'curl_barre', 'curl_halteres', 'curl_incline', 'curl_poulie', 'curl_marteau', 'curl_pupitre', 'curl_kb', 'curl_trx', 'curl_elastique', 'ext_curl', 'pap_curl', 'curl_serviette',
+  'mollets_presse', 'mollets_smith', 'mollets_assis', 'mollets_halt', 'mollets_debout',
+  'roulette', 'roulette_genoux', 'releve_jambes', 'releve_genoux_chaise', 'crunch_poulie', 'pallof', 'dead_bug', 'gainage', 'crunch_swiss', 'crunch', 'gainage_lat',
+  'extension_lombaires', 'bird_dog', 'superman',
+  'farmer', 'curl_poignets', 'suspension', 'pince_serrage'
+];
 
 for (const e of EXERCISES) {
   e.boost = BOOSTED.includes(e.id) ? 1 : 0;
+  e.pr = PRIORITY.includes(e.id) ? PRIORITY.indexOf(e.id) : 999;
   e.r = REGRESSIONS[e.id] || null;
   e.fb = FALLBACKS.includes(e.id) ? 1 : 0;
   e.p = Object.keys(PATTERNS).find((k) => PATTERNS[k].includes(e.id)) || e.id;
