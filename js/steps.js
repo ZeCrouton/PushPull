@@ -112,6 +112,14 @@ export const STEPS = [
           <span><b>${e.label}</b>${e.sub ? `<span>${e.sub}</span>` : ''}</span>
           <span class="check">${d.materiel.includes(e.id) ? icon.check(14) : ''}</span>
         </button>`;
+      const plateBlock = `
+        <div style="border-left:3px solid var(--accent);padding-left:12px;display:flex;flex-direction:column;gap:8px">
+          <p class="small muted">Disques que tu as (en kg) · l’app ne proposera que des charges réalisables avec</p>
+          <div class="chips">${PLATE_SIZES.map((v) => `<button class="chip" data-act="toggle-plate" data-val="${v}" aria-pressed="${(d.disques || []).includes(v)}">${String(v).replace('.', ',')}</button>`).join('')}</div>
+          <p class="small muted">Facultatif. Les disques vont par paires, un de chaque côté.</p>
+        </div>`;
+      const stackField = (id, field, label, max) => (d.materiel.includes(id) ? num(field, label, d[field], 'kg', 5, max) : '');
+      const moduleMax = [stackField('poulie', 'poulieMax', 'Poulie : charge max', 300), stackField('leg_ext_curl', 'legMax', 'Leg ext. / curl : charge max', 300), stackField('butterfly', 'butterflyMax', 'Butterfly : charge max', 300)].join('');
       return `
       <p class="small muted" style="font-weight:600">Point de départ</p>
       <div class="chips">
@@ -129,6 +137,8 @@ export const STEPS = [
       <div style="border-left:3px solid var(--accent);padding-left:12px;display:flex;flex-direction:column;gap:8px">
         <p class="small muted">Modules de ton banc · décoche ceux qu’il n’a pas</p>
         <div class="grid2">${MULTI_BENCH.map((id) => toggle(EQUIPMENT.find((e) => e.id === id))).join('')}</div>
+        ${moduleMax ? `<div class="grid2">${moduleMax}</div><p class="small muted" style="margin-top:-6px">Facultatif : la pile la plus lourde de chaque module. L’app ne proposera jamais plus.</p>` : ''}
+        ${plateBlock}
       </div>` : ''}` : ''}
       <p class="small muted" style="font-weight:600">Détail · touche pour activer ou retirer</p>
       ${EQUIPMENT_GROUPS.map((g) => `
@@ -136,21 +146,14 @@ export const STEPS = [
         <div class="grid2">
           ${EQUIPMENT.filter((e) => e.g === g.id && !(hideModules && MULTI_BENCH.includes(e.id))).map(toggle).join('')}
         </div>
-        ${g.id === 'machines' && ['poulie', 'machines', 'presse', 'leg_ext_curl', 'butterfly'].some((id) => d.materiel.includes(id)) ? `
+        ${g.id === 'machines' && (hideModules ? ['machines', 'presse'] : ['poulie', 'machines', 'presse', 'leg_ext_curl', 'butterfly']).some((id) => d.materiel.includes(id)) ? `
         <div class="grid2">
-          ${d.materiel.includes('poulie') ? num('poulieMax', 'Poulie : charge max', d.poulieMax, 'kg', 5, 300) : ''}
-          ${d.materiel.includes('machines') ? num('machinesMax', 'Machines guidées : charge max', d.machinesMax, 'kg', 5, 400) : ''}
-          ${d.materiel.includes('presse') ? num('presseMax', 'Presse : charge max', d.presseMax, 'kg', 20, 1000) : ''}
-          ${d.materiel.includes('leg_ext_curl') ? num('legMax', 'Leg ext. / curl : charge max', d.legMax, 'kg', 5, 300) : ''}
-          ${d.materiel.includes('butterfly') ? num('butterflyMax', 'Butterfly : charge max', d.butterflyMax, 'kg', 5, 300) : ''}
+          ${hideModules ? '' : moduleMax}
+          ${stackField('machines', 'machinesMax', 'Machines guidées : charge max', 400)}
+          ${stackField('presse', 'presseMax', 'Presse : charge max', 1000)}
         </div>
         <p class="small muted" style="margin-top:-6px">Facultatif : la pile ou les plaques les plus lourdes. L’app ne proposera jamais plus.</p>` : ''}
-        ${g.id === 'libres' && ['barre', 'barre_ez', 'trap_bar', 'smith', 'landmine'].some((id) => d.materiel.includes(id)) ? `
-        <div style="border-left:3px solid var(--accent);padding-left:12px;display:flex;flex-direction:column;gap:8px">
-          <p class="small muted">Disques que tu as (en kg) · l’app ne proposera que des charges réalisables avec</p>
-          <div class="chips">${PLATE_SIZES.map((v) => `<button class="chip" data-act="toggle-plate" data-val="${v}" aria-pressed="${(d.disques || []).includes(v)}">${String(v).replace('.', ',')}</button>`).join('')}</div>
-          <p class="small muted">Facultatif. Les disques vont par paires, un de chaque côté.</p>
-        </div>` : ''}
+        ${g.id === 'libres' && !hideModules && ['barre', 'barre_ez', 'trap_bar', 'smith', 'landmine'].some((id) => d.materiel.includes(id)) ? plateBlock : ''}
         ${g.id === 'libres' && (d.materiel.includes('halteres') || d.materiel.includes('kettlebell')) ? `
         <div class="grid2">
           ${d.materiel.includes('halteres') ? num('halteresMax', 'Haltères : charge max', d.halteresMax, 'kg', 1, 100) : ''}
