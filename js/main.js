@@ -1030,7 +1030,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.10.4</b>
+      <b>PushPull · version 1.10.5</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1823,7 +1823,15 @@ const actions = {
       }
     }
     const finished = L.idx === L.items.length - 1 && item.log.every((x) => x.done);
-    if (!finished) { L.rest = { endsAt: Date.now() + item.rest * 1000, total: item.rest }; unlockAudio(); }
+    const fix = L.restFix;
+    L.restFix = null;
+    if (!finished) {
+      if (fix && fix.idx === L.idx && fix.j === j) {
+        // Série corrigée pendant le repos : le chrono reprend où il en est, il ne repart pas de zéro.
+        if (fix.endsAt > Date.now()) L.rest = { endsAt: fix.endsAt, total: fix.total };
+        else endRest(); // repos déjà écoulé : on enchaîne
+      } else { L.rest = { endsAt: Date.now() + item.rest * 1000, total: item.rest }; unlockAudio(); }
+    }
     persist();
     render();
     if (L.rest) window.scrollTo(0, 0);
@@ -1868,7 +1876,10 @@ const actions = {
     const item = state.live.items[state.live.idx];
     const k = item.log.map((x) => x.done).lastIndexOf(true);
     if (k >= 0) item.log[k].done = false;
-    state.live.rest = null;
+    const L = state.live;
+    // Le repos en cours continue de s'écouler pendant la correction : on le retrouvera à la validation.
+    L.restFix = L.rest && k >= 0 ? { idx: L.idx, j: k, endsAt: L.rest.endsAt, total: L.rest.total } : null;
+    L.rest = null;
     persist();
     render();
   },
@@ -2043,6 +2054,7 @@ function resumeLive() {
   const paused = Date.now() - L.pausedAt;
   L.startedAt += paused;
   if (L.rest) L.rest.endsAt += paused;
+  if (L.restFix) L.restFix.endsAt += paused;
   delete L.pausedAt;
   persist();
 }
