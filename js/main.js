@@ -871,10 +871,13 @@ function liveWork(L) {
   return `
   <main class="screen live">
     ${liveTopbar(L)}
-    <div style="display:flex;flex-direction:column;gap:6px">
-      <p class="kicker">${esc(L.name)} · ${T('unit')} ${L.idx + 1} / ${L.items.length}</p>
-      ${item.ss ? `<span class="badge accent" style="align-self:flex-start">Superset avec ${esc(partnerName(L.items, item))}</span>` : ''}
-      <h1 class="title" style="font-size:1.625rem">${exLink(item.id)}</h1>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+        <p class="kicker">${esc(L.name)} · ${T('unit')} ${L.idx + 1} / ${L.items.length}</p>
+        ${item.ss ? `<span class="badge accent" style="align-self:flex-start">Superset avec ${esc(partnerName(L.items, item))}</span>` : ''}
+        <h1 class="title" style="font-size:1.625rem">${exLink(item.id)}</h1>
+      </div>
+      ${EXERCISE[item.id] ? `<button type="button" class="ex-thumb" data-act="ex-preview" data-id="${item.id}" aria-label="Agrandir le mouvement : ${esc(ex.name)}">${exDemo(item.id)}</button>` : ''}
     </div>
     ${set ? `
     <div class="card flat set-card">
@@ -1123,7 +1126,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.16.1</b>
+      <b>PushPull · version 1.17.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>

@@ -4,7 +4,11 @@ let raf = 0;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const targets = () => [...document.querySelectorAll('[data-anim]')].filter((el) => !el.closest('details:not([open])'));
 
+let last = 0;
 function frame(ms) {
+  // ~25 images par seconde suffisent : la miniature reste affichée toute la séance, on ménage la batterie.
+  if (ms - last < 40 && last) { raf = requestAnimationFrame(frame); return; }
+  last = ms;
   const els = targets();
   // Aller-retour de 2,6 s avec une courte pause à chaque bout. Mouvement réduit : position finale fixe.
   const p = (ms % 2600) / 2600, c = Math.min(1, Math.max(0, (1 - Math.abs(2 * p - 1)) * 1.3 - 0.15));

@@ -347,6 +347,8 @@ svg [data-act]:focus-visible { outline: none; stroke: var(--text); stroke-width:
 /* Aperçu animé des exercices */
 .demo svg { display: block; width: 100%; max-height: 46dvh; background: #1A1C20; border-radius: 14px; }
 .demo:empty { aspect-ratio: 12 / 11; max-height: 46dvh; background: #1A1C20; border-radius: 14px; }
+.ex-thumb { flex: none; width: 92px; padding: 0; border: 0; background: none; border-radius: 14px; display: block; }
+.ex-thumb .demo svg, .ex-thumb .demo:empty { max-height: none; }
 .ex-link { background: none; border: 0; padding: 6px 0; margin: -6px 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; }
 .peek-line { display: flex; align-items: center; border-bottom: 1px solid var(--surface-2); }
 .peek-line:last-child { border-bottom: 0; }
