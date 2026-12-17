@@ -310,6 +310,20 @@ function viewEmpty(tab) {
 }
 
 // Perfs en baisse ou séances jugées dures : on propose d'avancer la semaine légère.
+// Rappel de sauvegarde : tout vit sur l'appareil, donc on propose d'exporter après 14 jours.
+const daysSince = (iso) => Math.floor((Date.now() - new Date(iso + 'T12:00').getTime()) / 86400000);
+function backupAge() {
+  const since = state.settings.backupAt || state.log[0]?.date;
+  return since ? daysSince(since) : 0;
+}
+function backupNotice() {
+  if (state.log.length < 3 || backupAge() < 14) return '';
+  if (state.settings.backupLater && state.settings.backupLater > todayISO()) return '';
+  const when = state.settings.backupAt ? `Ta dernière sauvegarde date d’il y a ${plural(backupAge(), 'jour')}` : 'Tu n’as encore jamais sauvegardé tes données';
+  return `<div class="notice warn" style="gap:8px"><span><b>${when}.</b> Tout reste sur ce téléphone : si l’app est effacée ou le téléphone changé, tu perds ton historique. Un fichier de sauvegarde se garde en 2 secondes.</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm light" data-act="export">Sauvegarder maintenant</button><button class="btn sm ghost" data-act="backup-later">Plus tard</button></div></div>`;
+}
+
 function fatigueNotice(wk) {
   if (wk.deload || wk.week < 3 || state.settings.fatigueSeen === todayISO(mondayOf())) return '';
   const f = fatigue(state.log);
@@ -346,6 +360,7 @@ function viewHome() {
     </div>
     ${coach(doneToday ? 'Bien joué pour aujourd’hui ! Repose-toi, le prochain épisode arrive vite.' : isToday ? `Salut${state.profile.prenom ? ' ' + state.profile.prenom : ''} ! Aujourd’hui : ${focus.name}. ${s.exercises.length} scènes, environ ${mins(focus)} min. On y va ?` : `Pas d’épisode aujourd’hui : récupère bien. Prochain épisode ${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][focus.day]} : ${focus.name}.`)}
     ${state.live ? `<a class="notice ok" href="#/go" style="text-decoration:none;flex-direction:row;align-items:center;justify-content:space-between"><span><b>Séance en cours :</b> ${esc(state.live.name)}</span><span class="btn sm light">Reprendre</span></a>` : ''}
+    ${backupNotice()}
     ${fatigueNotice(wk)}
     ${wk.deload ? '<div class="notice"><span><b>Semaine de récupération.</b> Moitié moins de séries, effort léger : c’est là que tu récupères et progresses.</span></div>' : ''}
     <h2 class="sec-title">Ma semaine</h2>
@@ -1097,14 +1112,14 @@ function viewSettings() {
     </div>
     <p class="group-title">Mes données</p>
     <div class="list">
-      <button class="row" data-act="export"><span class="lbl">Exporter une sauvegarde</span>${icon.download(18)}</button>
+      <button class="row" data-act="export"><span class="lbl">Exporter une sauvegarde<span class="small muted" style="display:block;font-weight:400">${state.settings.backupAt ? (daysSince(state.settings.backupAt) < 1 ? 'Dernière : aujourd’hui' : `Dernière : il y a ${plural(daysSince(state.settings.backupAt), 'jour')}`) : 'Jamais sauvegardé'}</span></span>${icon.download(18)}</button>
       <button class="row" data-act="import"><span class="lbl">Importer une sauvegarde</span>${icon.upload(18)}</button>
       <button class="row" data-act="reset-ask" style="color:var(--danger-text)"><span class="lbl">Tout effacer</span>${icon.trash(18)}</button>
     </div>
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.15.1</b>
+      <b>PushPull · version 1.16.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -2225,7 +2240,10 @@ const actions = {
     render();
     toast(st.id === 'bd' ? 'POW ! Style bande dessinée activé' : st.id === 'boxe' ? 'Ding ! Style ring de boxe activé' : 'Style original activé');
   },
+  'backup-later': () => { const d = new Date(); d.setDate(d.getDate() + 7); state.settings.backupLater = todayISO(d); persist(); render(); },
   export: () => {
+    state.settings.backupAt = todayISO();
+    persist();
     const blob = new Blob([exportData(state)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -2234,6 +2252,7 @@ const actions = {
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     toast('Sauvegarde exportée');
+    if (route().name === 'accueil' || route().name === 'reglages') render();
   },
   import: () => app.querySelector('[data-import-input]')?.click(),
   'reset-ask': () => { ui.sheet = { type: 'confirm', title: 'Tout effacer ?', text: 'Profil, programme et historique seront supprimés de cet appareil. Exporte une sauvegarde avant si tu veux les garder.', ok: 'Tout effacer', act: 'reset-confirm', danger: true }; drawOverlay(); },
@@ -2458,6 +2477,8 @@ document.addEventListener('change', async (e) => {
       const data = parseImport(await el.files[0].text());
       state = { ...state, profile: { ...DEFAULT_PROFILE, ...data.profile }, program: data.program, startDate: data.startDate, settings: { ...state.settings, ...data.settings }, log: data.log || [], weights: data.weights || [], goals: data.goals || [], customDay: data.customDay || null, customWeek: data.customWeek || null, onboarded: true };
       if (!state.program) regenerate(); else persist();
+      state.settings.backupAt = todayISO();
+      persist();
       applyLook();
       go('#/accueil');
       toast('Sauvegarde importée');
@@ -2477,6 +2498,8 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('hashchange', render);
 render();
+// Demande au navigateur de ne pas purger les données en cas de manque de place.
+if (state.onboarded) navigator.storage?.persist?.().catch(() => {});
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadController = !!navigator.serviceWorker.controller;
