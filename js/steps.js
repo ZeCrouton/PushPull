@@ -21,6 +21,12 @@ const num = (field, label, value, unit, min, max) => `
     </div>
   </div>`;
 
+const capacity = (key, label, value, opts) => `
+  <div class="field">
+    <span class="small" style="font-weight:600">${label}</span>
+    <div class="chips">${[['', 'Je ne sais pas'], ...opts].map(([v, l]) => `<button class="chip" data-act="pick" data-key="${key}" data-val="${v}" aria-pressed="${String(value ?? '') === v}">${l}</button>`).join('')}</div>
+  </div>`;
+
 const inRange = (v, a, b) => v !== '' && Number(v) >= a && Number(v) <= b;
 
 export function muscleLevel(d, id) {
@@ -59,7 +65,14 @@ export const STEPS = [
     title: 'Où en es-tu en musculation ?',
     lead: 'Le niveau fixe le volume de travail, la difficulté des exercices et la façon de progresser.',
     valid: (d) => !!d.niveau,
-    render: (d) => `<div class="options">${LEVELS.map((l) => option('niveau', l, d.niveau)).join('')}</div>`
+    render: (d) => `<div class="options">${LEVELS.map((l) => option('niveau', l, d.niveau)).join('')}</div>
+      <div class="card flat" style="gap:12px">
+        <b>Au poids du corps, d’affilée et proprement <span class="muted" style="font-weight:400">(facultatif)</span></b>
+        <span class="small muted">Pour te proposer la bonne variante : tractions assistées, pompes mains surélevées… Tu pourras changer plus tard.</span>
+        ${capacity('tractionsMax', 'Tractions', d.tractionsMax, [['0', 'Aucune'], ['1', '1 à 4'], ['5', '5 à 9'], ['10', '10 et +']])}
+        ${capacity('pompesMax', 'Pompes', d.pompesMax, [['0', 'Moins de 8'], ['8', '8 à 19'], ['20', '20 et +']])}
+        ${capacity('dipsMax', 'Dips', d.dipsMax, [['0', 'Moins de 5'], ['5', '5 à 9'], ['10', '10 et +']])}
+      </div>`
   },
   {
     id: 'objectif',

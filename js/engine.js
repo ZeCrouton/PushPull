@@ -3,6 +3,7 @@
 
 import { MUSCLES, MUSCLE, GOAL, LEVEL, ZONES, BALANCE, EQUIPMENT } from './data.js';
 import { EXERCISES, EXERCISE } from './exercises.js';
+import { hasLoad } from './progress.js';
 
 const ALL = MUSCLES.map((m) => m.id);
 const BIG = ['quadris', 'fessiers', 'ischios', 'pecs', 'dos', 'epaules'];
@@ -32,12 +33,13 @@ const REPS = {
   forme: { c: [10, 12], i: [12, 15] },
   sante: { c: [10, 15], i: [12, 15] }
 };
+// Repos entre les séries (s). Trop court, on perd des répétitions donc du travail utile.
 const REST = {
-  force: { c: 150, i: 90 },
-  muscle: { c: 90, i: 60 },
-  seche: { c: 60, i: 45 },
-  forme: { c: 75, i: 60 },
-  sante: { c: 60, i: 45 }
+  force: { c: 210, i: 90 },
+  muscle: { c: 150, i: 75 },
+  seche: { c: 105, i: 60 },
+  forme: { c: 90, i: 60 },
+  sante: { c: 75, i: 45 }
 };
 // Ordre des gros mouvements dans une séance.
 const SEQUENCE = ['quadris', 'pecs', 'dos', 'ischios', 'epaules', 'fessiers', 'triceps', 'biceps', 'mollets', 'avantbras', 'abdos', 'lombaires'];
@@ -50,6 +52,31 @@ export const BLOCK_WEEKS = 6;
 // Ischios et fessiers : un composé puis une isolation (leg curl, abduction) ; épaules : un développé puis élévations.
 const SEQ = { ischios: 'cic', fessiers: 'cic', epaules: 'cii' };
 const WORK_SEC = 35;
+const SWITCH_SEC = 15; // passage d'un exercice à l'autre dans un superset
+// Force : les grands mouvements à la barre passent devant leurs variantes.
+const FORCE_FIRST = ['sdt', 'dm_barre', 'tractions_lestees'];
+// Exercices au poids du corps qui restent durs : ils gardent leur place en force.
+const HARD_BW = ['tractions', 'tractions_lestees', 'dips', 'dips_anneaux', 'dips_triceps'];
+
+// Ce que l'utilisateur sait faire au poids du corps (réponses facultatives du questionnaire).
+function capacityBlocks(p) {
+  const out = new Set();
+  const n = (v) => (v === '' || v == null ? null : Number(v));
+  const t = n(p.tractionsMax), po = n(p.pompesMax), di = n(p.dipsMax);
+  if (t !== null) {
+    if (t < 5) out.add('tractions');
+    if (t < 10) out.add('tractions_lestees');
+  }
+  if (po !== null) {
+    if (po < 8) ['pompes', 'pompes_poignees', 'pompes_trx', 'pompes_serrees', 'pike_pushup', 'bosu_pompes'].forEach((id) => out.add(id));
+    if (po < 20) out.add('pompes_lestees');
+  }
+  if (di !== null) {
+    if (di < 5) ['dips', 'dips_triceps'].forEach((id) => out.add(id));
+    if (di < 10) out.add('dips_anneaux');
+  }
+  return out;
+}
 const WARMUP_MIN = 8;
 
 // ---------- Contexte dérivé du profil ----------
@@ -67,6 +94,7 @@ export function context(p) {
     gear: new Set(p.materiel || []),
     zones: new Set(p.zones || []),
     exclus: new Set(p.exclus || []),
+    blocked: capacityBlocks(p),
     goal: GOAL[p.objectif] ? p.objectif : 'muscle',
     level: LEVEL[p.niveau] ? p.niveau : 'debutant'
   };
@@ -83,6 +111,8 @@ function blockedByZone(ex, zones) {
 // Exercices possibles pour un muscle, classés du plus pertinent au moins pertinent.
 export function candidates(muscle, ctx, { allowHarder = true, keepEasier = false } = {}) {
   let base = EXERCISES.filter((e) => e.m === muscle && hasGear(e, ctx.gear) && !blockedByZone(e, ctx.zones) && !ctx.exclus.has(e.id));
+  // Trop dur pour l'instant d'après tes réponses (tractions, pompes, dips) : écarté du programme, toujours au choix au remplacement.
+  if (!keepEasier) base = base.filter((e) => !ctx.blocked?.has(e.id));
   // Pour construire le programme, on garde la version difficile et on écarte sa version facile ; au remplacement, l'utilisateur peut choisir la facile.
   if (ctx.level !== 'debutant' && !ctx.prudent && !keepEasier) {
     const ids = new Set(base.filter((e) => e.d <= ctx.maxDiff).map((e) => e.id));
@@ -90,9 +120,13 @@ export function candidates(muscle, ctx, { allowHarder = true, keepEasier = false
   }
   // Les variantes de dépannage (sans matériel) passent après celles qui utilisent le matériel.
   // Composés : les fondamentaux d'abord. Isolation : le matériel dédié d'abord, puis les classiques.
+  const force = ctx.goal === 'force';
+  const weak = (e) => (force && e.t === 'c' && !hasLoad(e) && !HARD_BW.includes(e.id) ? 1 : 0);
+  const pr = (e) => (force && FORCE_FIRST.includes(e.id) ? -1 : e.pr);
   const order = (list) => [...list].sort((a, b) => (a.fb - b.fb)
+    || (weak(a) - weak(b))
     || (a.t === 'i' && b.t === 'i' ? b.boost - a.boost : 0)
-    || (a.pr - b.pr)
+    || (pr(a) - pr(b))
     || (ctx.level === 'debutant' || ctx.prudent ? a.d - b.d : 0));
   const ok = order(base.filter((e) => e.d <= ctx.maxDiff));
   if (ok.length || !allowHarder) return ok;
@@ -194,7 +228,8 @@ export function generate(profile) {
       const sets = s.plan[m];
       occurrence[m] = (occurrence[m] ?? -1) + 1;
       // Débutant : mêmes exercices d'une séance à l'autre pour apprendre et progresser.
-      const r = ctx.level === 'debutant' || ctx.prudent ? 0 : occurrence[m];
+      // Force : mêmes grands mouvements d'une séance à l'autre, pour progresser dessus.
+      const r = ctx.level === 'debutant' || ctx.prudent || ctx.goal === 'force' ? 0 : occurrence[m];
       const pool = candidates(m, ctx);
       const all = pool.filter((e) => !used.has(e.id));
       // Les variantes de dépannage ne servent que s'il n'y a rien de mieux.
@@ -229,7 +264,8 @@ export function generate(profile) {
         rest -= s2;
         used.add(ex.id);
         sessionPatterns.add(ex.p);
-        items.push(prescription(ex, Math.min(5, s2), m, ctx));
+        const secondary = j > 0 && chosen.slice(0, j).some((x) => x && x.t === 'c');
+        items.push(prescription(ex, Math.min(5, s2), m, ctx, { secondary }));
       });
     }
     items.sort((a, b) => order(a, p) - order(b, p));
@@ -241,7 +277,8 @@ export function generate(profile) {
   // Nombre de séances où chaque muscle apparaît : on coupe d'abord ce qui revient ailleurs dans la semaine.
   const presence = {};
   built.forEach((s) => new Set(s.exercises.map((e) => e.muscle)).forEach((m) => { presence[m] = (presence[m] || 0) + 1; }));
-  for (const s of built) trimmed += fitDuration(s, duree, p, presence);
+  for (const s of built) makeSupersets(s, duree, ctx);
+  for (const s of built) { trimmed += fitDuration(s, duree, p, presence); unpairLonely(s); }
   built.forEach((s) => { s.minutes = estimate(s); });
 
   const totalSets = {};
@@ -339,7 +376,8 @@ function fitPlan(s, duree, ctx) {
   const muscles = Object.keys(s.plan);
   if (!muscles.length) return 0;
   const rest = REST[ctx.goal];
-  const perSet = (WORK_SEC + (rest.c + rest.i) / 2) / 60;
+  // Hors force, les supersets font gagner une partie du repos.
+  const perSet = (WORK_SEC + ((rest.c + rest.i) / 2) * (ctx.goal === 'force' ? 1 : 0.7)) / 60;
   const exCount = muscles.reduce((t, m) => t + (s.plan[m] <= 4 ? 1 : 2), 0);
   const capacity = Math.max(muscles.length * 2, Math.floor((duree - WARMUP_MIN - exCount) / perSet));
   const total = muscles.reduce((t, m) => t + s.plan[m], 0);
@@ -357,24 +395,85 @@ function fitPlan(s, duree, ctx) {
   return removed;
 }
 
-export function prescription(ex, sets, muscle, ctx) {
+export function prescription(ex, sets, muscle, ctx, { secondary = false } = {}) {
   const type = ex.t;
   let [min, max] = REPS[ctx.goal][type];
+  // Force : le 2e mouvement composé d'un muscle sert d'assistance, un peu moins lourd.
+  if (ctx.goal === 'force' && type === 'c' && secondary) [min, max] = [6, 8];
   if (type === 'c') {
     if (ctx.prudent) [min, max] = [10, 15];
     else if (ctx.age < 18) min = Math.max(min, 8), max = Math.max(max, min + 4);
     else if (ctx.level === 'debutant' && ctx.goal === 'force') [min, max] = [6, 8];
   }
+  // Élastique ou poids du corps facile : pas de séries de 4 à 6, la résistance ne le permet pas.
+  if (ex.u !== 'sec' && !hasLoad(ex) && !HARD_BW.includes(ex.id)) {
+    const elastic = ex.eq.some((r) => r.split('|').includes('elastiques'));
+    if (elastic || ex.d === 1) [min, max] = [Math.max(min, 10), Math.max(max, 15)];
+  }
   if (ex.u === 'sec') {
     const t = { debutant: [20, 40], intermediaire: [30, 50], avance: [40, 60] }[ctx.level];
     [min, max] = ex.id === 'farmer' ? [30, 45] : t;
   }
-  return { id: ex.id, muscle, sets: Math.max(1, sets), min, max, unit: ex.u, rest: REST[ctx.goal][type] };
+  const rest = ctx.goal === 'force' && type === 'c' && secondary ? REST.force.c - 60 : REST[ctx.goal][type];
+  return { id: ex.id, muscle, sets: Math.max(1, sets), min, max, unit: ex.u, rest };
 }
 
 export function estimate(s) {
-  const work = s.exercises.reduce((t, e) => t + e.sets * (WORK_SEC + e.rest), 0) / 60;
-  return Math.round(WARMUP_MIN + work + s.exercises.length);
+  let work = 0;
+  const seen = new Set();
+  for (const e of s.exercises) {
+    if (!e.ss) { work += e.sets * (WORK_SEC + e.rest); continue; }
+    if (seen.has(e.ss)) continue;
+    seen.add(e.ss);
+    // Superset : on enchaîne les exercices, un seul repos par tour.
+    const g = s.exercises.filter((x) => x.ss === e.ss);
+    const rounds = Math.max(...g.map((x) => x.sets));
+    work += g.reduce((t, x) => t + x.sets * WORK_SEC, 0) + rounds * (Math.max(...g.map((x) => x.rest)) + SWITCH_SEC * (g.length - 1));
+  }
+  return Math.round(WARMUP_MIN + work / 60 + s.exercises.length);
+}
+
+// Supersets : deux exercices de muscles opposés ou indépendants, enchaînés avec un seul repos.
+// Seulement si la séance dépasse la durée choisie. Jamais sur les mouvements lourds en force,
+// ni deux gros mouvements de jambes ensemble.
+const PAIRS = [['biceps', 'triceps'], ['mollets', 'abdos'], ['pecs', 'dos'], ['epaules', 'abdos'], ['fessiers', 'abdos'], ['lombaires', 'abdos'], ['quadris', 'ischios'], ['epaules', 'dos'], ['mollets', 'lombaires'], ['epaules', 'mollets'], ['triceps', 'abdos'], ['biceps', 'mollets'], ['epaules', 'pecs']];
+const LEG_HEAVY = ['squat', 'charniere', 'fente', 'thrust'];
+
+function makeSupersets(s, duree, ctx) {
+  let n = 0;
+  for (let guard = 0; guard < 12 && estimate(s) > duree; guard++) {
+    const free = s.exercises.filter((e) => !e.ss);
+    let best = null, bestScore = Infinity;
+    PAIRS.forEach(([ma, mb], k) => {
+      for (const a of free.filter((e) => e.muscle === ma)) {
+        for (const b of free.filter((e) => e.muscle === mb)) {
+          const ca = EXERCISE[a.id].t === 'c', cb = EXERCISE[b.id].t === 'c';
+          if (ctx.goal === 'force' && (ca || cb)) continue;
+          // Squat, charnière, fentes, hip thrust : trop exigeants pour être enchaînés.
+          if ((ca && LEG_HEAVY.includes(EXERCISE[a.id].p)) || (cb && LEG_HEAVY.includes(EXERCISE[b.id].p))) continue;
+          if (ma === 'epaules' && mb === 'pecs' && (ca || cb)) continue;
+          const score = (ca ? 2 : 0) + (cb ? 2 : 0) + k * 0.05;
+          if (score < bestScore) { bestScore = score; best = [a, b]; }
+        }
+      }
+    });
+    if (!best) break;
+    const [a, b] = best;
+    n++;
+    for (const e of best) { e.restSolo = e.rest; e.ss = n; }
+    // Le muscle se repose aussi pendant la série de l'autre exercice.
+    const rest = Math.max(45, Math.round((Math.max(a.rest, b.rest) - WORK_SEC) / 15) * 15);
+    a.rest = rest; b.rest = rest;
+    s.exercises.splice(s.exercises.indexOf(b), 1);
+    s.exercises.splice(s.exercises.indexOf(a) + 1, 0, b);
+  }
+}
+
+// Un exercice resté seul après les coupes reprend un repos normal.
+function unpairLonely(s) {
+  for (const e of s.exercises) {
+    if (e.ss && s.exercises.filter((x) => x.ss === e.ss).length < 2) { e.rest = e.restSolo ?? e.rest; delete e.ss; delete e.restSolo; }
+  }
 }
 
 // Réduit le volume d'une séance trop longue : on coupe d'abord ce qui compte le moins
@@ -470,6 +569,8 @@ export function addPref(prefs = {}, oldId, newId) {
 
 // ---------- Explications ----------
 
+const restText = (sec) => (sec < 120 ? `${sec} s` : `${Math.floor(sec / 60)} min${sec % 60 ? ` ${sec % 60}` : ''}`);
+
 function reasons(ctx, split, sessions, trimmed, dropped, n) {
   const p = ctx.p;
   const out = [];
@@ -481,7 +582,8 @@ function reasons(ctx, split, sessions, trimmed, dropped, n) {
   })();
   out.push({ title: `${n} jour${n > 1 ? 's' : ''} par semaine, niveau ${LEVEL[ctx.level].label.toLowerCase()}`, detail: `${split.label} : ${freq}` });
   const g = REPS[ctx.goal];
-  out.push({ title: `Objectif : ${GOAL[ctx.goal].label.toLowerCase()}`, detail: `${g.c[0]} à ${g.c[1]} répétitions sur les gros mouvements, ${REST[ctx.goal].c} s de repos` });
+  out.push({ title: `Objectif : ${GOAL[ctx.goal].label.toLowerCase()}`, detail: `${g.c[0]} à ${g.c[1]} répétitions sur les gros mouvements, ${restText(REST[ctx.goal].c)} de repos` });
+  if (sessions.some((s) => s.exercises.some((e) => e.ss))) out.push({ title: 'Supersets', detail: 'Pour tenir dans ta durée, certains exercices sont enchaînés deux par deux avec un seul repos : des muscles qui ne se gênent pas.' });
   out.push({ title: `Effort : garde ${ctx.rir} répétition${ctx.rir > 1 ? 's' : ''} en réserve`, detail: 'Assez dur pour progresser, assez prudent pour durer' });
 
   const prios = ALL.filter((m) => (p.muscles?.[m] || 0) === 2).map((m) => MUSCLE[m].label.toLowerCase());

@@ -35,7 +35,8 @@ function profiles() {
                 muscles, musclesMode: pick ? 'pick' : 'all', zones, exclus: i % 7 === 0 ? ['dc_halteres', 'squat_goblet', 'tractions'] : [],
                 sante: [prudent, null, null, null, null, null, null], remplacements: {},
                 halteresMax: i % 3 === 0 ? 20 : '', kettlebellMax: '', poulieMax: i % 2 ? 50 : '', machinesMax: '', presseMax: '', legMax: i % 2 ? 40 : '', butterflyMax: '',
-                disques: i % 3 === 1 ? [1, 2, 5, 10, 20] : []
+                disques: i % 3 === 1 ? [1, 2, 5, 10, 20] : [],
+                tractionsMax: ['', '0', '1', '5', '10'][i % 5], pompesMax: ['', '0', '8', '20'][i % 4], dipsMax: ['', '0', '5', '10'][i % 4]
               }
             });
           }
@@ -72,6 +73,22 @@ for (const { key, p } of profiles()) {
       }
     }
   }
+  // Supersets : deux exercices voisins, jamais de lourd en force, jamais deux gros mouvements de jambes.
+  for (const s of g.sessions) {
+    const groups = {};
+    s.exercises.forEach((e, k) => { if (e.ss) (groups[e.ss] ||= []).push(k); });
+    for (const [id, ks] of Object.entries(groups)) {
+      if (ks.length !== 2 || ks[1] !== ks[0] + 1) fail(key, `superset ${id} mal formé dans ${s.name}`);
+      const exs = ks.map((k) => EXERCISE[s.exercises[k].id]);
+      if (p.objectif === 'force' && exs.some((x) => x.t === 'c')) fail(key, `superset sur un composé en force`);
+      if (exs.some((x) => x.t === 'c' && ['squat', 'charniere', 'fente', 'thrust'].includes(x.p))) fail(key, `superset avec un gros mouvement de jambes`);
+    }
+  }
+  // Capacités déclarées : pas de tractions sous 5, pas de pompes sous 8, pas de dips sous 5.
+  const ids = new Set(g.sessions.flatMap((s) => s.exercises.map((e) => e.id)));
+  if (p.tractionsMax !== '' && Number(p.tractionsMax) < 5 && ids.has('tractions')) fail(key, 'tractions malgré moins de 5');
+  if (p.pompesMax !== '' && Number(p.pompesMax) < 8 && ids.has('pompes')) fail(key, 'pompes malgré moins de 8');
+  if (p.dipsMax !== '' && Number(p.dipsMax) < 5 && ids.has('dips')) fail(key, 'dips malgré moins de 5');
   // Muscle prioritaire : au moins autant de séries que sans la priorité.
   if (p.muscles.epaules === 2 && p.musclesMode === 'all') {
     const base = generate({ ...p, muscles: ALLM });

@@ -485,11 +485,12 @@ function viewSession(id) {
               <span class="badge accent">${esc(MUSCLE[e.muscle].label)}</span>
               ${ex.s.slice(0, 2).map((m) => `<span class="badge">${esc(MUSCLE[m].label)}</span>`).join('')}
             </div>
+            ${e.ss ? `<span class="small"><b>Superset</b> avec ${esc(partnerName(s.exercises, e))} : enchaîne les deux, puis repose-toi.</span>` : ''}
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
           <span class="presc">${esc(planLine(e, plan))}</span>
-          <span class="small muted">repos ${e.rest >= 120 ? `${Math.floor(e.rest / 60)} min${e.rest % 60 ? ` ${e.rest % 60}` : ''}` : `${e.rest} s`}</span>
+          <span class="small muted">${e.ss ? 'repos après le superset' : 'repos'} ${e.rest >= 120 ? `${Math.floor(e.rest / 60)} min${e.rest % 60 ? ` ${e.rest % 60}` : ''}` : `${e.rest} s`}</span>
         </div>
         ${plan.warmup.length && state.settings.warmup !== false ? `<span class="small"><b>Échauffement avant tes ${e.sets} séries :</b> ${plan.warmup.map((w) => `${fmtKg(w.kg)} kg × ${w.reps}`).join(', ')}</span>` : ''}
         <span class="small muted">${esc(plan.text)}</span>
@@ -740,6 +741,7 @@ function replaceLiveItem(i, newId, from) {
   const next = swap(state.profile, item, newId);
   const fresh = liveItem({ ...next, sets: left }, { deload: L.deload, rir: L.rir });
   if (from) fresh.from = from;
+  if (item.ss) { fresh.ss = item.ss; fresh.rest = item.rest; }
   if (!done.length) { L.items[i] = fresh; return; }
   item.log = done;
   item.sets = done.length;
@@ -816,7 +818,7 @@ function liveWork(L) {
 
   const restBlock = `
       <div style="display:flex;flex-direction:column;gap:6px">
-        <span class="small" style="text-align:center"><b>Choisis ton repos pour cet exercice</b> <span class="muted">· conseillé : ${restLabel(item.restRec)}</span></span>
+        <span class="small" style="text-align:center"><b>${item.ss ? 'Repos après le superset' : 'Choisis ton repos pour cet exercice'}</b> <span class="muted">· conseillé : ${restLabel(item.restRec)}</span></span>
         <div class="chips" style="justify-content:center" role="group" aria-label="Temps de repos entre les séries">
           ${[...new Set([...REST_CHOICES, item.restRec, item.rest])].sort((x, y) => x - y).map((v) => `<button class="chip" data-act="rest-set" data-s="${v}" aria-pressed="${v === item.rest}">${restLabel(v)}</button>`).join('')}
         </div>
@@ -833,6 +835,7 @@ function liveWork(L) {
     ${liveTopbar(L)}
     <div style="display:flex;flex-direction:column;gap:6px">
       <p class="kicker">${esc(L.name)} · ${T('unit')} ${L.idx + 1} / ${L.items.length}</p>
+      ${item.ss ? `<span class="badge accent" style="align-self:flex-start">Superset avec ${esc(partnerName(L.items, item))}</span>` : ''}
       <h1 class="title" style="font-size:1.625rem">${exLink(item.id)}</h1>
     </div>
     ${set && !started ? `<div class="card flat">${restBlock}</div>` : ''}
@@ -875,7 +878,7 @@ function liveRest(L) {
   const item = L.items[L.idx];
   const left = restLeft();
   const complete = item.log.every((x) => x.done);
-  const nextItem = complete ? L.items[L.idx + 1] : item;
+  const nextItem = item.ss ? L.items[afterRest(L)] : complete ? L.items[L.idx + 1] : item;
   const j = nextItem ? nextItem.log.findIndex((x) => !x.done) : -1;
   const last = item.log.map((x) => x.done).lastIndexOf(true);
   const doneItems = L.items.filter((it) => it.log.some((x) => x.done));
@@ -916,11 +919,36 @@ function liveRest(L) {
   </main>`;
 }
 
+// Supersets : exercices enchaînés, un seul repos par tour.
+const pendingSets = (it) => it.log.some((x) => !x.done);
+const groupOf = (L, i) => (L.items[i].ss ? L.items.map((_, k) => k).filter((k) => L.items[k].ss === L.items[i].ss) : [i]);
+// Après une série : l'exercice suivant du superset, sans repos (-1 s'il faut se reposer).
+function nextInRound(L, i) {
+  if (!L.items[i].ss) return -1;
+  return groupOf(L, i).find((k) => k > i && pendingSets(L.items[k])) ?? -1;
+}
+// Après le repos d'un superset : on reprend au premier exercice du tour, ou on passe à la suite.
+function afterRest(L) {
+  const g = groupOf(L, L.idx);
+  const first = g.find((k) => pendingSets(L.items[k]));
+  if (first != null) return first;
+  const end = Math.max(...g);
+  const next = L.items.findIndex((it, k) => k > end && pendingSets(it));
+  return next >= 0 ? next : Math.min(L.items.length - 1, end + 1);
+}
+const partnerName = (list, e) => { const o = e.ss ? list.find((x) => x !== e && x.ss === e.ss) : null; return o ? EXERCISE[o.id]?.name : ''; };
+
 // Fin du repos : si l'exercice est terminé, on passe au suivant (sauf menu ouvert).
 function endRest() {
   const L = state.live;
   L.rest = null;
-  if (!ui.sheet && L.idx < L.items.length - 1 && L.items[L.idx].log.every((x) => x.done)) {
+  if (ui.sheet) return;
+  if (L.items[L.idx].ss) {
+    const t = afterRest(L);
+    if (t !== L.idx) { L.idx = t; lastRoute = null; }
+    return;
+  }
+  if (L.idx < L.items.length - 1 && L.items[L.idx].log.every((x) => x.done)) {
     L.idx++;
     lastRoute = null;
   }
@@ -1052,7 +1080,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.12.0</b>
+      <b>PushPull · version 1.13.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1910,7 +1938,9 @@ const actions = {
         if (next < kg) { rest.forEach((x) => { x.kg = String(next); }); adjust = `Un peu lourd : ${fmtKg(next)} kg pour la suite`; }
       }
     }
-    const finished = L.idx === L.items.length - 1 && item.log.every((x) => x.done);
+    const grp = groupOf(L, L.idx);
+    const finished = Math.max(...grp) === L.items.length - 1 && grp.every((k) => !pendingSets(L.items[k]));
+    let chain = -1;
     const fix = L.restFix;
     L.restFix = null;
     if (!finished) {
@@ -1918,6 +1948,10 @@ const actions = {
         // Série corrigée pendant le repos : le chrono reprend où il en est, il ne repart pas de zéro.
         if (fix.endsAt > Date.now()) L.rest = { endsAt: fix.endsAt, total: fix.total };
         else endRest(); // repos déjà écoulé : on enchaîne
+      } else if ((chain = nextInRound(L, L.idx)) >= 0) {
+        // Superset : on enchaîne directement l'exercice suivant.
+        L.idx = chain;
+        lastRoute = null;
       } else { L.rest = { endsAt: Date.now() + item.rest * 1000, total: item.rest }; unlockAudio(); }
     }
     persist();
@@ -1925,7 +1959,8 @@ const actions = {
     if (L.rest) window.scrollTo(0, 0);
     const hits = T('hits');
     const hit = hits.length ? hits[Math.floor(Math.random() * hits.length)] + ' ' : '';
-    if (adjust) toast(hit + adjust);
+    if (chain >= 0) toast(`Enchaîne : ${EXERCISE[L.items[chain].id].name}${adjust ? ` · ${adjust}` : ''}`);
+    else if (adjust) toast(hit + adjust);
     else if (item.log.every((x) => x.done) && !finished) toast(hit + (styleId() === 'original' ? 'Exercice terminé. Suivant quand tu es prêt.' : `${T('unit')[0].toUpperCase() + T('unit').slice(1)} terminé${T('unit') === 'scène' ? 'e' : ''} !`));
     else if (hit) toast(hit.trim());
   },
