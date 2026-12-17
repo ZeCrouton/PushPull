@@ -851,8 +851,12 @@ function liveWork(L) {
     </button>` : '')).join('');
 
   const restBlock = `
-      <div style="display:flex;flex-direction:column;gap:6px">
-        <span class="small" style="text-align:center"><b>${item.ss ? 'Repos après le superset' : 'Choisis ton repos pour cet exercice'}</b> <span class="muted">· conseillé : ${restLabel(item.restRec)}</span></span>
+      <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:28px">
+        <span>${item.ss ? 'Repos après le superset' : 'Repos'} : <b style="white-space:nowrap">${restLabel(item.rest)}</b></span>
+        <span class="small muted">modifier</span>
+      </summary>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+        <span class="small muted" style="text-align:center">Conseillé pour cet exercice : ${restLabel(item.restRec)}</span>
         <div class="chips" style="justify-content:center" role="group" aria-label="Temps de repos entre les séries">
           ${[...new Set([...REST_CHOICES, item.restRec, item.rest])].sort((x, y) => x - y).map((v) => `<button class="chip" data-act="rest-set" data-s="${v}" aria-pressed="${v === item.rest}">${restLabel(v)}</button>`).join('')}
         </div>
@@ -872,7 +876,6 @@ function liveWork(L) {
       ${item.ss ? `<span class="badge accent" style="align-self:flex-start">Superset avec ${esc(partnerName(L.items, item))}</span>` : ''}
       <h1 class="title" style="font-size:1.625rem">${exLink(item.id)}</h1>
     </div>
-    ${set && !started ? `<div class="card flat">${restBlock}</div>` : ''}
     ${set ? `
     <div class="card flat set-card">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
@@ -884,6 +887,7 @@ function liveWork(L) {
       <span class="small muted" style="text-align:center">Garde ${item.rir ?? L.rir} rép. en réserve</span>
       ${!started && item.plan.warmup.length && state.settings.warmup !== false ? `<span class="small" style="text-align:center"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
     </div>` : `<div class="notice ok"><span><b>Toutes les séries sont faites.</b></span></div>`}
+    ${set && !started ? `<details class="card flat" style="gap:0">${restBlock}</details>` : ''}
     ${set && !started ? `${coach(tip, item.plan.up ? 'wow' : 'smile')}<p class="small muted hide-bd">${esc(tip)}</p>` : ''}
     ${doneRows ? `<div class="list">${doneRows}</div>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1119,7 +1123,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.16.0</b>
+      <b>PushPull · version 1.16.1</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
