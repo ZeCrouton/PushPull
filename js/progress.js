@@ -105,6 +105,9 @@ export function roundLoad(ex, kg) {
 }
 
 // Charge de travail pour un nombre de répétitions en gardant « rir » en réserve (Epley inversée).
+// Première fois sur un exercice : on démarre à 75 % de l'estimation, la progression fait le reste.
+const FIRST_TIME = 0.75;
+const daysSince = (d) => Math.floor((Date.now() - new Date(d + 'T12:00:00').getTime()) / 864e5);
 const workLoad = (oneRm, reps, rir) => oneRm / (1 + (reps + rir) / 30);
 
 export function prescribe(item, log, { profile, rir = 2, deload = false }) {
@@ -124,6 +127,12 @@ export function prescribe(item, log, { profile, rir = 2, deload = false }) {
     if (deload) {
       out.kg = roundLoad(ex, top * 0.9); out.reps = item.min;
       out.text = 'Semaine légère : charge un peu réduite, garde de la marge.';
+    } else if (daysSince(last.date) >= 21) {
+      // Reprise après une pause : on repart plus léger, puis la charge remonte séance après séance.
+      const days = daysSince(last.date);
+      const f = days >= 42 ? 0.8 : 0.9;
+      out.kg = roundLoad(ex, top * f); out.reps = item.min;
+      out.text = `Reprise après ${Math.round(days / 7)} semaines sans cet exercice : on repart un peu plus léger (${fmtKg(out.kg)} kg), puis la charge remonte séance après séance.`;
     } else if (atTop.length >= item.sets && minReps >= item.max) {
       out.kg = roundLoad(ex, top + increment(ex)); out.reps = item.min; out.up = true;
       out.text = `Tu as fait ${item.max} ${unitWord} partout la dernière fois : on monte à ${fmtKg(out.kg)} kg et on repart à ${item.min} ${unitWord}`;
@@ -136,8 +145,8 @@ export function prescribe(item, log, { profile, rir = 2, deload = false }) {
     out.reps = mid;
     if (oneRm) {
       // Première fois : une répétition de marge en plus, par sécurité.
-      out.kg = roundLoad(ex, workLoad(oneRm, out.reps, rir + 1) * (deload ? 0.9 : 1));
-      out.text = `Charge estimée d'après ton profil, à ajuster : si tu dépasses ${out.reps + 3} ${unitWord} sans forcer, la série suivante monte toute seule.`;
+      out.kg = roundLoad(ex, workLoad(oneRm, out.reps, rir + 1) * FIRST_TIME * (deload ? 0.9 : 1));
+      out.text = `Départ prudent, estimé d'après ton profil : la charge montera séance après séance. Si tu dépasses ${out.reps + 3} ${unitWord} sans forcer, la série suivante monte toute seule.`;
     } else {
       out.text = `Choisis une charge qui te permet ${out.reps} ${unitWord} en gardant ${rir} en réserve.`;
     }
