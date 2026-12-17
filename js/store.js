@@ -23,6 +23,7 @@ export const DEFAULT_PROFILE = {
   legMax: '',
   butterflyMax: '',
   disques: [],
+  poidsCible: '',
   presetMateriel: null,
   bancMulti: false,
   musclesMode: 'all',
@@ -47,9 +48,9 @@ export function load() {
 
 export function save(state) {
   try {
-    const { profile, program, startDate, settings, log, onboarded, live, customDay, customWeek } = state;
+    const { profile, program, startDate, settings, log, weights, goals, onboarded, live, customDay, customWeek } = state;
     setPlates(profile.disques);
-    localStorage.setItem(KEY, JSON.stringify({ profile, program, startDate, settings, log, onboarded, live, customDay, customWeek }));
+    localStorage.setItem(KEY, JSON.stringify({ profile, program, startDate, settings, log, weights, goals, onboarded, live, customDay, customWeek }));
     return true;
   } catch {
     return false;
@@ -71,13 +72,15 @@ export function fresh() {
     customDay: null,
     customWeek: null,
     log: [],
+    weights: [],
+    goals: [],
     onboarded: false
   };
 }
 
 export function exportData(state) {
-  const { profile, program, startDate, settings, log, customDay, customWeek } = state;
-  return JSON.stringify({ app: 'PushPull', version: 1, exportedAt: new Date().toISOString(), profile, program, startDate, settings, log, customDay, customWeek }, null, 2);
+  const { profile, program, startDate, settings, log, weights, goals, customDay, customWeek } = state;
+  return JSON.stringify({ app: 'PushPull', version: 1, exportedAt: new Date().toISOString(), profile, program, startDate, settings, log, weights, goals, customDay, customWeek }, null, 2);
 }
 
 export function parseImport(text) {

@@ -1,7 +1,7 @@
 // PushPull : démarrage, navigation et écrans.
 
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
-import { generate, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, BLOCK_WEEKS } from './engine.js';
+import { generate, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, targetSets, hasGear, BLOCK_WEEKS } from './engine.js';
 import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
 import { EXERCISE, EXERCISES } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
@@ -9,6 +9,9 @@ import { STEPS, STEP, muscleLevel } from './steps.js';
 import { coachTips, tipOfDay, recommendedDays, frequencyAdvice } from './coach.js';
 import { esc, icon, plural, formatPresc, coach } from './ui.js';
 import { applyAccent, isHex, applyStyle, STYLES } from './theme.js';
+import { chartSvg, weightSection, bodySection, calendarSection, volumeSection, recordsSection, stagnationSection, goalsSection, badgesSection } from './progres-ui.js';
+import { cleanWeights, weightVerdict, targetProgress, setsByMuscle, muscleLevels, volumeStats, monthGrid, recentRecords, allRecordsCount, progression, stagnating, goalProgress, badgeList, bestKg, toISO, mondayOf as statsMonday, dayOf } from './stats.js';
+import { shareCardImage } from './share.js';
 import { catalog, defaultSets, buildSession, buildProgram, review } from './custom.js';
 import { animate } from './preview.js';
 
@@ -502,32 +505,6 @@ function viewSession(id) {
   </main>`;
 }
 
-function lineChart(points, { unit, loaded }) {
-  // points : [{ date, value }] du plus ancien au plus récent.
-  const W = 340, H = 170, L = 36, R = 12, T = 14, B = 26;
-  const vals = points.map((p) => p.value);
-  let lo = Math.min(...vals), hi = Math.max(...vals);
-  if (hi - lo < 1) { lo -= 1; hi += 1; }
-  const pad = (hi - lo) * 0.15;
-  lo = Math.max(0, lo - pad); hi += pad;
-  const x = (i) => L + (points.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (points.length - 1));
-  const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-  const ticks = [lo, (lo + hi) / 2, hi];
-  const fmt = (v) => (loaded ? fmtKg(hi - lo < 6 ? Math.round(v * 2) / 2 : Math.round(v)) : Math.round(v));
-  const date = (iso) => new Date(iso + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
-  const suffix = loaded ? ' kg' : unit === 'sec' ? ' s' : ' rép.';
-  return `
-  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="group" aria-label="Évolution sur ${points.length} séances, de ${fmt(vals[0])} à ${fmt(vals[vals.length - 1])}${suffix}">
-    ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${fmt(t)}</text>`).join('')}
-    <text x="${L}" y="${H - 6}" font-size="10" fill="var(--muted)">${esc(date(points[0].date))}</text>
-    ${points.length > 1 ? `<text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="10" fill="var(--muted)">${esc(date(points[points.length - 1].date))}</text>` : ''}
-    <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.value)}" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
-      <circle cx="${x(i)}" cy="${y(p.value)}" r="16" fill="transparent" style="cursor:pointer" data-act="readout" tabindex="0" role="button" aria-label="${esc(date(p.date))} : ${fmt(p.value)}${suffix}" data-text="${esc(date(p.date))} : ${fmt(p.value)}${suffix}"><title>${esc(date(p.date))} : ${fmt(p.value)}${suffix}</title></circle>`).join('')}
-  </svg>`;
-}
-
 function barChart(weeks) {
   const W = 340, H = 150, L = 8, R = 8, T = 18, B = 24;
   const max = Math.max(1, ...weeks.map((w) => w.sets));
@@ -612,24 +589,31 @@ function viewLogEntry(i) {
 function viewProgress() {
   const log = [...state.log].sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
   const now = new Date();
-  const month = log.filter((l) => l.date.startsWith(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)).length;
   const fmt = (iso) => new Date(iso + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const p = state.profile;
   const weeks = weeklySets(state.log);
   const records = bests(state.log);
   const tracked = records.map((r) => r.id);
-  // Par défaut : l'exercice le plus suivi, pour une courbe parlante.
   const mostTracked = [...tracked].sort((x, y) => entriesFor(state.log, y).length - entriesFor(state.log, x).length)[0];
   const selected = tracked.includes(ui.chartEx) ? ui.chartEx : mostTracked;
+  const range = ui.chartRange || 'all';
   let curve = '';
   if (selected) {
     const ex = EXERCISE[selected];
     const rec = records.find((r) => r.id === selected);
     const loaded = rec.loaded;
-    const pts = entriesFor(state.log, selected).filter((e) => usesKg(ex, e.sets) === loaded).map((e) => ({ date: e.date, value: score(ex, e.sets) })).filter((p) => p.value > 0);
-    const unit = records.find((r) => r.id === selected)?.unit;
+    const unit = rec.unit;
+    let pts = entriesFor(state.log, selected).filter((e) => usesKg(ex, e.sets) === loaded).map((e) => ({ date: e.date, value: score(ex, e.sets) })).filter((q) => q.value > 0);
+    let top = 0;
+    pts.forEach((q) => { q.mark = pts.indexOf(q) > 0 && q.value > top; top = Math.max(top, q.value); });
+    const days = { '4w': 28, '3m': 92 }[range];
+    if (days) { const cut = toISO(new Date(now.getTime() - days * 864e5)); const cropped = pts.filter((q) => q.date >= cut); if (cropped.length) pts = cropped; }
+    const prog = progression(state.log, selected);
     const first = pts[0].value, lastV = pts[pts.length - 1].value;
     const diff = lastV - first;
     const what = loaded ? 'Max théorique sur 1 répétition' : unit === 'sec' ? 'Meilleure tenue' : 'Meilleure série';
+    const suffix = loaded ? ' kg' : unit === 'sec' ? ' s' : ' rép.';
+    const f = (v) => (loaded ? fmtKg(Math.round(v * 2) / 2) : String(Math.round(v)));
     curve = `
     <p class="group-title">Courbe par exercice</p>
     <div class="card flat">
@@ -637,18 +621,43 @@ function viewProgress() {
       <select id="f-chart" class="input" data-chart-select style="font-size:0.9375rem">
         ${records.map((r) => `<option value="${r.id}" ${r.id === selected ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
       </select>
+      <div class="chips" role="group" aria-label="Période">
+        ${[['4w', '4 semaines'], ['3m', '3 mois'], ['all', 'Tout']].map(([id, l]) => `<button class="chip" data-act="chart-range" data-r="${id}" aria-pressed="${range === id}">${l}</button>`).join('')}
+      </div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
         <span class="small muted">${what}</span>
-        ${pts.length > 1 ? `<span class="badge ${diff > 0 ? 'accent' : ''}">${diff > 0 ? '+' : ''}${loaded ? fmtKg(Math.round(diff * 10) / 10) + ' kg' : Math.round(diff)} depuis le début</span>` : ''}
+        ${prog && prog.gain > 0 ? `<span class="badge accent">${loaded ? '+' + fmtKg(Math.round(prog.gain * 10) / 10) + ' kg' : '+' + Math.round(prog.gain)} depuis le début (${prog.pct} %)</span>` : pts.length > 1 && diff !== 0 ? `<span class="badge">${diff > 0 ? '+' : ''}${loaded ? fmtKg(Math.round(diff * 10) / 10) + ' kg' : Math.round(diff)} sur la période</span>` : ''}
       </div>
-      ${lineChart(pts, { unit, loaded })}
-      <p class="small muted" data-readout aria-live="polite">${pts.length > 1 ? 'Touche un point pour voir sa valeur.' : 'Fais cet exercice encore une fois pour voir ta courbe.'}</p>
+      ${chartSvg(pts, { fmt: f, suffix, line: true, label: `Évolution sur ${pts.length} séances, de ${f(first)} à ${f(lastV)}${suffix}` })}
+      <p class="small muted" data-readout aria-live="polite">${pts.length > 1 ? 'Touche un point pour voir sa valeur. Un cercle marque un record, le pointillé la tendance.' : 'Fais cet exercice encore une fois pour voir ta courbe.'}</p>
       ${loaded ? '<p class="small muted">Le max théorique est le poids que tu pourrais sans doute soulever une seule fois. L’app le calcule à partir de tes séries : tu ne l’as pas soulevé et tu n’as pas à l’essayer. Il sert à voir si tu progresses.</p>' : ''}
       <details><summary class="small muted" style="cursor:pointer">Voir les valeurs</summary>
-        <div class="list" style="margin-top:8px">${entriesFor(state.log, selected).slice().reverse().map((e) => `<div class="row"><span class="lbl small">${esc(new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}</span><span class="val">${esc(formatSets(e.sets, loaded, unit))}</span></div>`).join('')}</div>
+        <div class="list" style="margin-top:8px">${entriesFor(state.log, selected).slice().reverse().map((e) => `<div class="row"><span class="lbl small">${esc(new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span><span class="val small">${esc(formatSets(e.sets, loaded, unit))}</span></div>`).join('')}</div>
       </details>
     </div>`;
   }
+
+  // Muscles de la semaine
+  const wkStart = statsMonday(now), wkEnd = new Date(wkStart); wkEnd.setDate(wkEnd.getDate() + 7);
+  const counts = setsByMuscle(state.log, wkStart, wkEnd);
+  const target = targetSets(p);
+  const labels = Object.fromEntries(MUSCLES.map((m) => [m.id, m.label.toLowerCase()]));
+  const neglected = ((now.getDay() + 6) % 7) >= 3 ? Object.keys(target).filter((id) => target[id] > 0 && !counts[id]) : [];
+
+  // Poids de corps
+  const ws = cleanWeights(state.weights);
+  const verdict = weightVerdict(ws, p.objectif, Number(p.taille));
+  const tProg = targetProgress(ws, p.poidsCible);
+  const sinceW = ws.length ? Math.floor((now - dayOf(ws[ws.length - 1].date)) / 864e5) : 99;
+
+  // Objectifs perso
+  const goals = state.goals || [];
+  const gProg = goals.map((g) => goalProgress(state.log, g));
+  const gNames = goals.map((g) => EXERCISE[g.exId]?.name || 'Exercice');
+
+  const vol = volumeStats(state.log, now);
+  const recent = recentRecords(state.log, 30, now);
+  const month = log.filter((l) => l.date.startsWith(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)).length;
   return `
   <main class="screen with-nav">
     <div class="topbar"><h1 style="font-size:1.625rem">Progrès</h1></div>
@@ -658,18 +667,29 @@ function viewProgress() {
       <div class="stat"><b>${month}</b><span>ce mois-ci</span></div>
       <div class="stat"><b>${weekStreak()}</b><span>sem. d’affilée</span></div>
     </div>
+    ${recordsSection(recent, fmtKg)}
+    ${state.log.length ? bodySection(muscleLevels(counts, target), neglected, labels) : ''}
+    ${calendarSection(monthGrid(state.log, now.getFullYear(), now.getMonth(), now), weekStreak())}
+    ${state.log.length ? volumeSection(vol) : ''}
+    ${weightSection({ weights: ws, verdict, target: tProg, goalLabel: GOAL[p.objectif]?.label, daysSince: sinceW })}
     <p class="group-title">Séries par semaine</p>
     <div class="card flat">
       ${barChart(weeks)}
       <p class="small muted" data-readout aria-live="polite">Touche une barre pour voir le détail.</p>
     </div>
     ${curve || '<div class="notice"><span>Fais une séance guidée pour voir apparaître tes courbes et tes records.</span></div>'}
+    ${stagnationSection(stagnating(state.log, now))}
+    ${goalsSection(goals, gProg, gNames, fmtKg)}
+    ${badgesSection(badgeList(state.log, ws))}
     ${records.length ? `<p class="group-title">Records</p>
-    <div class="list">${records.slice(0, 8).map((r) => `
+    <div class="list">${records.slice(0, 8).map((r) => {
+      const pr = progression(state.log, r.id);
+      return `
       <div class="peek-line"><button class="row" data-act="chart-pick" data-id="${r.id}">
-        <span class="lbl">${esc(r.name)}<br><span class="small muted">${esc(new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}${r.loaded ? ` · max théorique : ${Math.round(r.score)} kg` : ''}</span></span>
+        <span class="lbl">${esc(r.name)}<br><span class="small muted">${esc(new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}${r.loaded ? ` · max théorique : ${fmtKg(Math.round(r.score * 10) / 10)} kg` : ''}${pr && pr.gain > 0 ? ` · +${r.loaded ? fmtKg(Math.round(pr.gain * 10) / 10) + ' kg' : Math.round(pr.gain)} depuis le début` : ''}</span></span>
         <span class="val">${r.loaded ? `${fmtKg(r.top.kg)} kg × ${r.top.reps}` : `${Math.round(r.score)}${r.unit === 'sec' ? ' s' : ' rép.'}`}</span>
-      </button>${EXERCISE[r.id] ? exPeek(r.id) : ''}</div>`).join('')}</div>` : ''}
+      </button>${EXERCISE[r.id] ? exPeek(r.id) : ''}</div>`; }).join('')}</div>` : ''}
+    ${state.log.length ? `<button class="btn soft" data-act="share-card">${icon.upload(18)} Partager mon bilan du mois</button>` : ''}
     <p class="group-title">Historique</p>
     ${log.length ? `<div class="list">${log.slice(0, 30).map((l) => `
       <div class="row"><a class="lbl" href="#/journal/${state.log.indexOf(l)}" style="color:inherit;text-decoration:none">${esc(l.name)}<br><span class="small muted">${esc(fmt(l.date))}${l.exercises ? ` · ${plural(totalSets(l), 'série')}${totalVolume(l) ? ` · ${Math.round(totalVolume(l)).toLocaleString('fr-FR')} kg` : ''}` : ''}</span><br><span class="small" style="color:var(--accent-text)">${l.exercises ? 'Voir et modifier' : 'Voir'} ›</span></a>
@@ -1032,7 +1052,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.10.8</b>
+      <b>PushPull · version 1.11.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1319,6 +1339,52 @@ function sheetHtml() {
             <span class="lbl">${esc(a.name)}<br><span class="small muted">${a.t === 'c' ? 'Polyarticulaire' : 'Isolation'}${a.eq.length ? ' · ' + a.eq.map((q) => q.split('|').map((g) => EQUIPMENT.find((x) => x.id === g)?.label.toLowerCase()).join(' ou ')).join(', ') : ' · sans matériel'}</span></span>
           </button>${exPeek(a.id)}</div>`).join('')}</div>` : other && !sh.muscle ? '' : '<p class="muted">Aucune alternative possible avec ton matériel.</p>'}
         ${sh.live ? `<button class="btn soft" data-act="swap-other">${other ? 'Retour aux exercices du même muscle' : 'Travailler un autre muscle'}</button>` : ''}
+        <button class="btn soft" data-act="sheet-close">Annuler</button>
+      </div>
+    </div>`;
+  }
+  if (sh.type === 'weight') {
+    const ws = cleanWeights(state.weights);
+    const last = ws[ws.length - 1];
+    return `
+    <div class="sheet-bg" data-act="sheet-close">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Ajouter une pesée" data-stop>
+        <h2 style="font-size:1.375rem">Ajouter une pesée</h2>
+        <p class="small muted">Idéalement le matin, à jeun, après être passé aux toilettes. Une pesée par semaine suffit.</p>
+        <div class="field"><label for="f-weight">Poids</label><div class="unit-wrap"><input class="input" id="f-weight" type="text" inputmode="decimal" value="${last ? String(last.kg).replace('.', ',') : String(state.profile.poids || '').replace('.', ',')}" placeholder="0"><span class="unit">kg</span></div></div>
+        <div class="field"><label for="f-weight-date">Date</label><input class="input" id="f-weight-date" type="date" value="${todayISO()}" max="${todayISO()}"></div>
+        <div class="field"><label for="f-weight-target">Poids visé (facultatif)</label><div class="unit-wrap"><input class="input" id="f-weight-target" type="text" inputmode="decimal" value="${String(state.profile.poidsCible || '').replace('.', ',')}" placeholder="—"><span class="unit">kg</span></div></div>
+        <button class="btn" data-act="weight-save">Enregistrer</button>
+        <button class="btn soft" data-act="sheet-close">Annuler</button>
+      </div>
+    </div>`;
+  }
+  if (sh.type === 'weights') {
+    const ws = cleanWeights(state.weights).reverse();
+    return `
+    <div class="sheet-bg" data-act="sheet-close">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Mes pesées" data-stop>
+        <h2 style="font-size:1.375rem">Mes pesées</h2>
+        <div class="list">${ws.map((w) => `
+          <div class="row"><span class="lbl">${esc(new Date(w.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span><span class="val">${fmtKg(w.kg)} kg</span>
+            <button class="icon-btn" data-act="weight-del" data-d="${w.date}" aria-label="Supprimer la pesée du ${esc(w.date)}" style="width:40px;height:40px">${icon.trash(16)}</button></div>`).join('')}</div>
+        <button class="btn soft" data-act="sheet-close">Fermer</button>
+      </div>
+    </div>`;
+  }
+  if (sh.type === 'goal') {
+    const gear = new Set(state.profile.materiel || []);
+    const opts = EXERCISES.filter((e) => hasLoad(e) && hasGear(e, gear)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    const tracked = new Set(bests(state.log).map((r) => r.id));
+    return `
+    <div class="sheet-bg" data-act="sheet-close">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Nouvel objectif" data-stop>
+        <h2 style="font-size:1.375rem">Nouvel objectif</h2>
+        <p class="small muted">Choisis un exercice et la charge que tu veux atteindre sur une série. La barre se remplit avec ta meilleure charge.</p>
+        <div class="field"><label for="f-goal-ex">Exercice</label>
+          <select id="f-goal-ex" class="input">${opts.map((e) => `<option value="${e.id}">${esc(e.name)}${tracked.has(e.id) ? ' · suivi' : ''}</option>`).join('')}</select></div>
+        <div class="field"><label for="f-goal-kg">Charge visée</label><div class="unit-wrap"><input class="input" id="f-goal-kg" type="text" inputmode="decimal" placeholder="0"><span class="unit">kg</span></div></div>
+        <button class="btn" data-act="goal-save">Enregistrer</button>
         <button class="btn soft" data-act="sheet-close">Annuler</button>
       </div>
     </div>`;
@@ -1953,6 +2019,68 @@ const actions = {
     if (route().name === 'bilan') go('#/accueil'); else if (route().name === 'journal') go('#/progres'); else render();
     toast('Séance supprimée');
   },
+  'chart-range': (el) => { ui.chartRange = el.dataset.r; render(); },
+  'weight-add': () => { ui.sheet = { type: 'weight' }; drawOverlay(); },
+  'weight-list': () => { ui.sheet = { type: 'weights' }; drawOverlay(); },
+  'weight-save': () => {
+    const num = (id) => Number(String(document.getElementById(id)?.value || '').replace(',', '.').replace(/[^0-9.]/g, '')) || 0;
+    const kg = Math.round(num('f-weight') * 10) / 10;
+    const date = document.getElementById('f-weight-date')?.value || todayISO();
+    if (kg < 30 || kg > 250) { toast('Poids entre 30 et 250 kg'); return; }
+    const target = Math.round(num('f-weight-target') * 10) / 10;
+    state.weights = cleanWeights([...(state.weights || []).filter((w) => w.date !== date), { date, kg }]);
+    state.profile.poidsCible = target >= 30 && target <= 250 ? String(target) : '';
+    // Le poids du profil suit la pesée la plus récente (protéines conseillées, charges de départ).
+    if (state.weights[state.weights.length - 1].date === date) state.profile.poids = String(kg);
+    ui.sheet = null;
+    persist();
+    drawOverlay();
+    render();
+    toast('Pesée enregistrée');
+  },
+  'weight-del': (el) => {
+    state.weights = cleanWeights((state.weights || []).filter((w) => w.date !== el.dataset.d));
+    const last = state.weights[state.weights.length - 1];
+    if (last) state.profile.poids = String(last.kg);
+    ui.sheet = state.weights.length ? { type: 'weights' } : null;
+    persist();
+    drawOverlay();
+    render();
+  },
+  'goal-add': () => { ui.sheet = { type: 'goal' }; drawOverlay(); },
+  'goal-save': () => {
+    const exId = document.getElementById('f-goal-ex')?.value;
+    const target = Math.round((Number(String(document.getElementById('f-goal-kg')?.value || '').replace(',', '.').replace(/[^0-9.]/g, '')) || 0) * 10) / 10;
+    if (!EXERCISE[exId] || target <= 0 || target > 500) { toast('Choisis un exercice et une charge'); return; }
+    state.goals = [...(state.goals || []), { id: Date.now(), exId, target, start: bestKg(state.log, exId), created: todayISO() }];
+    ui.sheet = null;
+    persist();
+    drawOverlay();
+    render();
+    toast('Objectif ajouté');
+  },
+  'goal-del': (el) => {
+    state.goals = (state.goals || []).filter((_, i) => i !== Number(el.dataset.i));
+    persist();
+    render();
+  },
+  'share-card': async () => {
+    const now = new Date();
+    const v = volumeStats(state.log, now);
+    const ws = cleanWeights(state.weights);
+    const verdict = weightVerdict(ws, state.profile.objectif, Number(state.profile.taille));
+    const stats = [
+      { value: String(v.month.sessions), label: v.month.sessions > 1 ? 'séances ce mois-ci' : 'séance ce mois-ci' },
+      { value: v.month.volume >= 1000 ? `${fmtKg(Math.round(v.month.volume / 100) / 10)} t` : `${Math.round(v.month.volume)} kg`, label: 'soulevés ce mois-ci' },
+      { value: String(recentRecords(state.log, 30, now).length), label: 'records sur 30 jours' },
+      { value: String(weekStreak()), label: 'semaines d’affilée' }
+    ];
+    if (verdict.perWeek !== undefined) stats.push({ value: `${verdict.perWeek > 0 ? '+' : ''}${fmtKg(verdict.perWeek)} kg`, label: 'de poids par semaine' });
+    try {
+      const res = await shareCardImage({ period: now.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }), stats, line: verdict.perWeek !== undefined ? verdict.title : '' });
+      if (res === 'downloaded') toast('Image enregistrée');
+    } catch { toast('Impossible de créer l’image'); }
+  },
   'log-ex-swap': (el) => {
     const x = state.log[Number(el.dataset.i)].exercises[Number(el.dataset.e)];
     ui.sheet = { type: 'logswap', i: Number(el.dataset.i), e: Number(el.dataset.e), muscle: x.muscle || EXERCISE[x.id]?.m || MUSCLES[0].id };
@@ -2254,7 +2382,7 @@ document.addEventListener('change', async (e) => {
   if (el.matches('[data-import-input]') && el.files?.[0]) {
     try {
       const data = parseImport(await el.files[0].text());
-      state = { ...state, profile: { ...DEFAULT_PROFILE, ...data.profile }, program: data.program, startDate: data.startDate, settings: { ...state.settings, ...data.settings }, log: data.log || [], customDay: data.customDay || null, customWeek: data.customWeek || null, onboarded: true };
+      state = { ...state, profile: { ...DEFAULT_PROFILE, ...data.profile }, program: data.program, startDate: data.startDate, settings: { ...state.settings, ...data.settings }, log: data.log || [], weights: data.weights || [], goals: data.goals || [], customDay: data.customDay || null, customWeek: data.customWeek || null, onboarded: true };
       if (!state.program) regenerate(); else persist();
       applyLook();
       go('#/accueil');
