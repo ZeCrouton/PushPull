@@ -1,7 +1,7 @@
 // PushPull : démarrage, navigation et écrans.
 
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
-import { generate, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, targetSets, hasGear, BLOCK_WEEKS } from './engine.js';
+import { generate, healthMode, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, targetSets, hasGear, BLOCK_WEEKS } from './engine.js';
 import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg, fatigue } from './progress.js';
 import { EXERCISE, EXERCISES } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
@@ -489,6 +489,7 @@ function viewSession(id) {
       <button class="btn sm soft" data-act="setting-toggle" data-key="warmup" style="align-self:flex-start">Supprimer l’échauffement</button>
     </div>`}
     ${finisher() ? `<div class="card flat" style="gap:6px"><b>Finisher (facultatif) · 8 min</b><span class="small muted">${esc(finisher())}</span></div>` : ''}
+    ${state.profile.objectif === 'sante' ? `<div class="card flat" style="gap:6px"><b>Mobilité et équilibre · 5 min, en fin de séance</b><span class="small muted">10 cercles de hanches de chaque côté, 10 rotations du haut du dos à quatre pattes de chaque côté, 10 flexions de cheville genou vers le mur de chaque côté, puis 30 s en équilibre sur un pied de chaque côté, près d’un appui. Sans douleur, en respirant calmement.</span></div>` : ''}
     ${s.exercises.map((e, i) => {
       const ex = EXERCISE[e.id];
       const plan = prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload });
@@ -665,7 +666,7 @@ function viewProgress() {
 
   // Poids de corps
   const ws = cleanWeights(state.weights);
-  const verdict = weightVerdict(ws, p.objectif, Number(p.taille));
+  const verdict = weightVerdict(ws, p.objectif, Number(p.taille), p.niveau);
   const tProg = targetProgress(ws, p.poidsCible);
   const sinceW = ws.length ? Math.floor((now - dayOf(ws[ws.length - 1].date)) / 864e5) : 99;
 
@@ -1049,7 +1050,7 @@ function viewProfile() {
     <p class="group-title">Santé</p>
     <div class="list">
       ${row('zones', 'Zones sensibles', zones)}
-      ${row('sante', 'Questionnaire santé', p.sante.some((v) => v === true) ? 'Mode prudent' : 'RAS')}
+      ${row('sante', 'Questionnaire santé', healthMode(p) === 'prudent' ? 'Mode prudent' : healthMode(p) ? 'Prudence articulaire' : 'RAS')}
     </div>
     <p class="group-title">Programme</p>
     <div class="list">
@@ -1103,7 +1104,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.14.0</b>
+      <b>PushPull · version 1.15.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -2126,7 +2127,7 @@ const actions = {
     const now = new Date();
     const v = volumeStats(state.log, now);
     const ws = cleanWeights(state.weights);
-    const verdict = weightVerdict(ws, state.profile.objectif, Number(state.profile.taille));
+    const verdict = weightVerdict(ws, state.profile.objectif, Number(state.profile.taille), state.profile.niveau);
     const stats = [
       { value: String(v.month.sessions), label: v.month.sessions > 1 ? 'séances ce mois-ci' : 'séance ce mois-ci' },
       { value: v.month.volume >= 1000 ? `${fmtKg(Math.round(v.month.volume / 100) / 10)} t` : `${Math.round(v.month.volume)} kg`, label: 'soulevés ce mois-ci' },

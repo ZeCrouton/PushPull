@@ -227,7 +227,7 @@ export const STEPS = [
     id: 'sante',
     kicker: 'Ta santé',
     title: 'Quelques questions de sécurité',
-    lead: 'Inspirées du questionnaire PAR-Q+. Une seule réponse « oui » suffit pour passer en mode prudent.',
+    lead: 'Inspirées du questionnaire PAR-Q+. Un « oui » passe en mode prudent ; un « oui » seulement sur les os, articulations ou muscles donne une prudence articulaire.',
     valid: (d) => d.sante.every((v) => v === true || v === false),
     render: (d) => `
       ${HEALTH_QUESTIONS.map((q, i) => `

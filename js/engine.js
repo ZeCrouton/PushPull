@@ -81,16 +81,28 @@ const WARMUP_MIN = 8;
 
 // ---------- Contexte dérivé du profil ----------
 
+// Questionnaire santé : un « oui » cœur, tension, malaise, maladie ou traitement = mode prudent strict.
+// Un « oui » seulement sur les os, articulations ou muscles (question 6) = prudence articulaire.
+export function healthMode(p) {
+  const a = p.sante || [];
+  if (a.some((v, i) => v === true && i !== 5)) return 'prudent';
+  return a[5] === true ? 'articulations' : '';
+}
+
 export function context(p) {
-  const prudent = (p.sante || []).some(Boolean);
+  const mode = healthMode(p);
+  const prudent = mode === 'prudent';
+  const joints = mode === 'articulations';
   const age = Number(p.age) || 30;
   let maxDiff = LEVEL_DIFF[p.niveau] || 1;
-  if (prudent || age >= 65) maxDiff = 1;
-  else if (age < 18) maxDiff = Math.min(maxDiff, 2);
+  if (prudent) maxDiff = 1;
+  // Plus de 65 ans en bonne santé : des charges réelles restent recommandées, on limite seulement la technicité.
+  else if (age >= 65 || age < 18 || joints) maxDiff = Math.min(maxDiff, 2);
   let rir = LEVEL_RIR[p.niveau] ?? 2;
-  if (prudent || age < 18 || age >= 65) rir = 3;
+  if (prudent || age < 18) rir = 3;
+  else if (age >= 65 || joints) rir = Math.max(rir, 2);
   return {
-    p, age, prudent, maxDiff, rir,
+    p, age, prudent, joints, maxDiff, rir,
     gear: new Set(p.materiel || []),
     zones: new Set(p.zones || []),
     exclus: new Set(p.exclus || []),
@@ -145,6 +157,7 @@ function weeklySets(ctx) {
   let factor = GOAL_VOLUME[ctx.goal];
   if (ctx.age >= 60) factor *= 0.85;
   if (ctx.prudent) factor *= 0.8;
+  else if (ctx.joints) factor *= 0.9;
   const out = {};
   for (const id of ALL) {
     const level = lv(id);
@@ -230,6 +243,8 @@ export function generate(profile) {
       // Débutant : mêmes exercices d'une séance à l'autre pour apprendre et progresser.
       // Force : mêmes grands mouvements d'une séance à l'autre, pour progresser dessus.
       const r = ctx.level === 'debutant' || ctx.prudent || ctx.goal === 'force' ? 0 : occurrence[m];
+      // Lombaires : déjà travaillées par la charnière de hanche (soulevé de terre…), sauf débutant, prudent ou santé.
+      if (m === 'lombaires' && sessionPatterns.has('charniere') && ctx.level !== 'debutant' && !ctx.prudent && ctx.goal !== 'sante') continue;
       const pool = candidates(m, ctx);
       const all = pool.filter((e) => !used.has(e.id));
       // Les variantes de dépannage ne servent que s'il n'y a rien de mieux.
@@ -238,7 +253,9 @@ export function generate(profile) {
       // Au moins 3 séries par exercice : mieux vaut moins d'exercices bien dosés.
       const k = Math.min(list.length, 3, Math.max(1, Math.ceil(sets / 4)));
       const compounds = list.filter((e) => e.t === 'c');
-      const isos = list.filter((e) => e.t === 'i');
+      let isos = list.filter((e) => e.t === 'i');
+      // Épaules : une séance sur deux, l'isolation vise l'arrière de l'épaule (face pull, oiseau).
+      if (m === 'epaules' && occurrence[m] % 2 === 1 && isos.some((e) => e.p === 'arriere')) isos = isos.filter((e) => e.p === 'arriere');
       const picks = [];
       // Un schéma de mouvement différent de ceux déjà choisis, si possible.
       const fresh = (pool) => pool.filter((e) => !picks.includes(e) && !picks.some((x) => x.p === e.p));
@@ -279,7 +296,16 @@ export function generate(profile) {
   built.forEach((s) => new Set(s.exercises.map((e) => e.muscle)).forEach((m) => { presence[m] = (presence[m] || 0) + 1; }));
   for (const s of built) makeSupersets(s, duree, ctx);
   for (const s of built) { trimmed += fitDuration(s, duree, p, presence); unpairLonely(s); }
-  built.forEach((s) => { s.minutes = estimate(s); });
+  built.forEach((s) => {
+    s.minutes = estimate(s);
+    // Séries de montée en charge : seulement sur le premier composé de chaque muscle, le suivant est déjà chaud.
+    const warm = new Set();
+    for (const e of s.exercises) {
+      if (EXERCISE[e.id].t !== 'c') continue;
+      if (warm.has(e.muscle)) e.noWarmup = true;
+      warm.add(e.muscle);
+    }
+  });
 
   const totalSets = {};
   built.forEach((s) => s.exercises.forEach((e) => { totalSets[e.muscle] = (totalSets[e.muscle] || 0) + e.sets; }));
@@ -293,7 +319,7 @@ export function generate(profile) {
     rir: ctx.rir,
     prudent: ctx.prudent,
     reasons: reasons(ctx, split, built, planned ? trimmed / planned : 0, dropped, n),
-    warnings: warnings.concat(balanceWarnings(p))
+    warnings: warnings.concat(balanceWarnings(p), consecutiveWarning(built, split))
   };
 }
 
@@ -410,6 +436,9 @@ export function prescription(ex, sets, muscle, ctx, { secondary = false } = {}) 
     const elastic = ex.eq.some((r) => r.split('|').includes('elastiques'));
     if (elastic || ex.d === 1) [min, max] = [Math.max(min, 10), Math.max(max, 15)];
   }
+  const own = EX_REPS[ex.id];
+  if (own) [min, max] = own;
+  if (ex.id === 'squat_goblet') [min, max] = [Math.max(min, 8), Math.max(max, 12)]; // limité par le poids de l'haltère
   if (ex.u === 'sec') {
     const t = { debutant: [20, 40], intermediaire: [30, 50], avance: [40, 60] }[ctx.level];
     [min, max] = ex.id === 'farmer' ? [30, 45] : t;
@@ -444,6 +473,13 @@ export function estimate(s) {
 // ni deux gros mouvements de jambes ensemble.
 const PAIRS = [['biceps', 'triceps'], ['mollets', 'abdos'], ['pecs', 'dos'], ['epaules', 'abdos'], ['fessiers', 'abdos'], ['lombaires', 'abdos'], ['quadris', 'ischios'], ['epaules', 'dos'], ['mollets', 'lombaires'], ['epaules', 'mollets'], ['triceps', 'abdos'], ['biceps', 'mollets'], ['epaules', 'pecs']];
 const LEG_HEAVY = ['squat', 'charniere', 'fente', 'thrust'];
+// Exercices qui ont leur propre fourchette, quel que soit l'objectif.
+const EX_REPS = {
+  swing_kb: [10, 20], slam_ball: [8, 12], box_jump: [5, 8],
+  face_pull: [12, 20], face_pull_elastique: [12, 20], oiseau: [12, 20], ytw: [10, 15],
+  mollets_debout: [12, 20], mollets_halt: [10, 20], mollets_assis: [10, 20], mollets_presse: [10, 20], mollets_smith: [10, 20],
+  crunch: [12, 20], crunch_swiss: [12, 20], ballon_crunch: [12, 20], russian_twist: [12, 20], dead_bug: [8, 12], bird_dog: [8, 12]
+};
 const HEAVY = ['squat', 'charniere', 'plat', 'incline', 'press', 'thrust'];
 
 function makeSupersets(s, duree, ctx) {
@@ -491,7 +527,9 @@ function fitDuration(s, duree, p, presence = {}) {
   const prio = (e) => (p.muscles?.[e.muscle] || 0) === 2;
   const big = (e) => BIG.includes(e.muscle);
   const comp = (e) => EXERCISE[e.id].t === 'c';
-  const value = (e) => (prio(e) ? 4 : 0) + (big(e) ? 2 : 0) + (comp(e) ? 1 : 0);
+  // Objectif santé : le gainage (abdos, lombaires) fait partie de l'essentiel.
+  const core = (e) => p.objectif === 'sante' && CORE.includes(e.muscle);
+  const value = (e) => (prio(e) ? 4 : 0) + (big(e) || core(e) ? 2 : 0) + (comp(e) ? 1 : 0);
   const start = new Map(s.exercises.map((e) => [e, e.sets]));
   const floor = (e) => Math.min(start.get(e), big(e) && comp(e) ? 3 : 2);
   const cheapest = (list) => [...list].sort((a, b) => value(a) - value(b) || b.sets - a.sets || order(b, p) - order(a, p))[0];
@@ -500,7 +538,7 @@ function fitDuration(s, duree, p, presence = {}) {
     const above = s.exercises.filter((e) => e.sets > floor(e));
     if (above.length) { cheapest(above).sets--; removed++; continue; }
     // Tous au plancher : on retire un exercice en double d'un muscle, ou une isolation de petit muscle.
-    const spare = s.exercises.filter((e) => !prio(e) && (sameMuscle(e) || (!big(e) && !comp(e))));
+    const spare = s.exercises.filter((e) => !prio(e) && !core(e) && (sameMuscle(e) || (!big(e) && !comp(e))));
     if (spare.length && s.exercises.length > 1) {
       const elsewhere = spare.filter((e) => sameMuscle(e) || (presence[e.muscle] || 0) > 1);
       const v = cheapest(elsewhere.length ? elsewhere : spare);
@@ -615,15 +653,24 @@ function reasons(ctx, split, sessions, trimmed, dropped, n) {
   const gearCount = ctx.gear.size;
   const doable = EXERCISES.filter((e) => hasGear(e, ctx.gear)).length;
   out.push({ title: gearCount ? `${gearCount} équipement${gearCount > 1 ? 's' : ''} disponible${gearCount > 1 ? 's' : ''}` : 'Poids du corps uniquement', detail: `${doable} exercices faisables avec ton matériel` });
-  if (ctx.age >= 60) out.push({ title: `${ctx.age} ans`, detail: ctx.age >= 65 ? 'Volume un peu réduit, exercices simples en priorité, effort modéré' : 'Volume un peu réduit pour bien récupérer' });
+  if (ctx.age >= 60) out.push({ title: `${ctx.age} ans`, detail: ctx.age >= 65 ? 'Volume un peu réduit, exercices peu techniques, mais de vraies charges : c’est ce qui protège les muscles et les os avec l’âge' : 'Volume un peu réduit pour bien récupérer' });
   else if (ctx.age < 18) out.push({ title: `${ctx.age} ans`, detail: 'Technique d’abord : charges modérées, pas de test de charge maximale' });
   if (ctx.prudent) out.push({ title: 'Mode prudent', detail: 'Exercices simples, effort modéré. Demande l’avis d’un médecin avant de commencer.' });
+  else if (ctx.joints) out.push({ title: 'Prudence articulaire', detail: 'Exercices peu techniques, 2 répétitions de marge, un peu moins de volume. Indique tes zones sensibles et demande conseil à un professionnel de santé si besoin.' });
   if (trimmed >= 0.1) {
     const more = n < 6 ? 'allonge un peu tes séances ou ajoute un jour' : 'allonge un peu tes séances';
     out.push({ title: `Séances de ${p.duree} min`, detail: `Volume adapté à ce temps (${Math.round(trimmed * 100)} % de moins que l\u2019idéal). Pour progresser plus vite, ${more}.` });
   }
   if (dropped) out.push({ title: `${n - dropped} séance${n - dropped > 1 ? 's' : ''} suffisent`, detail: 'Tes muscles choisis n’ont pas besoin de plus de jours' });
   return out;
+}
+
+// Full body (mêmes muscles à chaque séance) sur deux jours d'affilée : pas 48 h de récupération.
+function consecutiveWarning(sessions, split) {
+  if (!split.seq.every((k) => k === 'F') || sessions.length < 2) return [];
+  const days = sessions.map((s) => s.day).sort((a, b) => a - b);
+  const touch = days.some((d, i) => i && d - days[i - 1] === 1) || (days[0] === 0 && days[days.length - 1] === 6);
+  return touch ? [{ kind: 'days', text: 'Deux séances full body d’affilée : les mêmes muscles n’ont pas 48 h pour récupérer. Si tu peux, laisse un jour entre deux séances.' }] : [];
 }
 
 export function balanceWarnings(p) {

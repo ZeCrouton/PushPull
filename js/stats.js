@@ -48,34 +48,46 @@ function weeklyRate(smooth) {
 }
 
 // Ce qu'on attend du poids selon l'objectif (en % du poids de corps par semaine).
+// Rythmes conseillés en % du poids par semaine. Prise de masse : plus lent quand on a déjà de l'expérience.
 export const WEIGHT_TARGET = {
-  muscle: { min: 0.1, max: 0.5, word: 'prise de masse' },
-  seche: { min: -1, max: -0.3, word: 'sèche' }
+  muscle: { min: 0.15, max: 0.35, word: 'prise de masse' },
+  seche: { min: -1, max: -0.5, word: 'sèche' }
 };
+const MASS_RATE = { debutant: [0.25, 0.5], intermediaire: [0.15, 0.35], avance: [0.1, 0.25] };
+const pctTxt = (v) => `${String(v).replace('.', ',')} %`;
 
-export function weightVerdict(weights, goal, tailleCm) {
+export function weightVerdict(weights, goal, tailleCm, niveau = 'intermediaire') {
   const ws = cleanWeights(weights);
   if (!ws.length) return { status: 'none', title: 'Pèse-toi pour suivre ton évolution', text: 'Une pesée par semaine suffit, le matin à jeun si possible. Les variations d’un jour à l’autre sont normales : l’app suit la tendance.' };
   const smooth = smoothWeights(ws);
-  const r = weeklyRate(smooth);
+  // Tendance : régression sur les pesées brutes des 4 dernières semaines (la moyenne lissée est en retard sur la vraie pente).
+  const r = weeklyRate(ws.map((w) => ({ date: w.date, value: w.kg })));
   const current = smooth[smooth.length - 1].value;
   if (!r) return { status: 'wait', title: 'Continue, la tendance arrive', text: ws.length < 2 ? 'Ajoute une deuxième pesée dans quelques jours.' : 'Il faut au moins une semaine de pesées pour dégager une tendance fiable.', current };
   const pct = (r.perWeek / r.avg) * 100;
   const base = { current, perWeek: Math.round(r.perWeek * 100) / 100, pct: Math.round(pct * 100) / 100 };
   const bmi = tailleCm > 100 ? current / ((tailleCm / 100) ** 2) : 0;
-  const t = WEIGHT_TARGET[goal];
+  let t = WEIGHT_TARGET[goal];
+  if (goal === 'muscle') { const [min, max] = MASS_RATE[niveau] || MASS_RATE.intermediaire; t = { ...t, min, max }; }
   const fmt = (v) => `${v > 0 ? '+' : ''}${(Math.round(v * 100) / 100).toString().replace('.', ',')} kg`;
   const rateTxt = `${fmt(r.perWeek)} par semaine en moyenne`;
   if (goal === 'seche') {
     if (bmi && bmi < 19 && pct < 0) return { ...base, status: 'low', title: 'Ton poids est déjà bas', text: `${rateTxt}. Pour ta taille, mieux vaut le stabiliser que le baisser encore. Un avis médical peut aider.` };
     if (pct <= t.max && pct >= t.min) return { ...base, status: 'good', title: 'Sèche sur la bonne voie', text: `${rateTxt} : c’est le bon rythme pour garder ton muscle.` };
     if (pct < t.min) return { ...base, status: 'fast', title: 'Tu perds un peu trop vite', text: `${rateTxt}. Au-delà d’environ 1 % par semaine, le muscle part aussi. Remonte légèrement les calories.` };
+    if (pct <= -0.1) return { ...base, status: 'slow', title: 'Ça descend doucement', text: `${rateTxt}. Un peu sous le rythme conseillé (0,5 à 1 % par semaine) : ça reste correct, ou baisse encore d’environ 100 à 150 kcal par jour.` };
     if (pct <= 0.1) return { ...base, status: 'slow', title: 'Ça stagne', text: `${rateTxt}. Sur 3 ou 4 semaines, vise une petite baisse : environ 150 à 250 kcal de moins par jour, ou plus de pas.` };
     return { ...base, status: 'wrong', title: 'Ton poids monte', text: `${rateTxt} alors que tu es en sèche. Vérifie l’alimentation sur les dernières semaines.` };
   }
   if (goal === 'muscle') {
+    // Surpoids : on construit du muscle sans surplus (recomposition), le poids peut rester stable ou baisser un peu.
+    if (bmi >= 27) {
+      if (pct <= 0.2 && pct >= -0.5) return { ...base, status: 'good', title: 'Recomposition sur la bonne voie', text: `${rateTxt}. Avec ton gabarit, pas besoin de prendre du poids : la force qui monte et le tour de taille qui baisse sont les bons repères.` };
+      if (pct > 0.2) return { ...base, status: 'fast', title: 'Ton poids monte', text: `${rateTxt}. Avec ton gabarit, mieux vaut viser un poids stable : mange à l’équilibre avec beaucoup de protéines.` };
+      return { ...base, status: 'fast', title: 'Tu perds un peu vite', text: `${rateTxt}. Pour construire du muscle, ne descends pas plus vite qu’environ 0,5 % par semaine.` };
+    }
     if (pct >= t.min && pct <= t.max) return { ...base, status: 'good', title: 'Prise de masse sur la bonne voie', text: `${rateTxt} : tu prends de la masse sans trop stocker.` };
-    if (pct > t.max) return { ...base, status: 'fast', title: 'Tu prends un peu vite', text: `${rateTxt}. Au-delà de 0,5 % par semaine, une partie part en gras. Réduis le surplus de 100 à 200 kcal.` };
+    if (pct > t.max) return { ...base, status: 'fast', title: 'Tu prends un peu vite', text: `${rateTxt}. À ton niveau, au-delà d’environ ${pctTxt(t.max)} par semaine, une partie part en gras. Réduis le surplus de 100 à 200 kcal.` };
     if (pct >= -0.1) return { ...base, status: 'slow', title: 'Ça stagne', text: `${rateTxt}. Pour avancer, ajoute environ 150 à 250 kcal par jour pendant 3 ou 4 semaines.` };
     return { ...base, status: 'wrong', title: 'Ton poids baisse', text: `${rateTxt} alors que tu veux prendre de la masse. Mange un peu plus, surtout des protéines et des glucides.` };
   }

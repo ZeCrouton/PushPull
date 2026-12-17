@@ -254,7 +254,7 @@ const CAP_LABEL = { halteres: 'haltères', kettlebell: 'kettlebells', poulie: 'p
 // Séries d'échauffement pour les gros mouvements chargés.
 export function warmupFor(item, kg) {
   const ex = EXERCISE[item.id];
-  if (!hasLoad(ex) || ex.t !== 'c' || !kg) return [];
+  if (!hasLoad(ex) || ex.t !== 'c' || !kg || item.noWarmup) return [];
   const plan = item.unit === 'reps' && item.min <= 6 ? [[0.5, 8], [0.7, 4], [0.85, 2]] : [[0.5, 10], [0.75, 5]];
   return plan.map(([f, r]) => ({ kg: roundLoad(ex, kg * f), reps: r })).filter((w, i, a) => w.kg < kg && (!i || w.kg > a[i - 1].kg));
 }
