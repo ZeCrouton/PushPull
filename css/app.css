@@ -316,7 +316,7 @@ html[data-style="original"] .list.upcoming { background: var(--next-bg); border-
 html[data-style="original"] .upcoming .row { border-bottom-color: var(--next-line); }
 
 /* ---------- Séance guidée : série / repos ---------- */
-.live .footer { padding-bottom: calc(10px + var(--safe-b)); margin-bottom: calc(-24px - var(--safe-b)); }
+.live .footer { padding-top: 28px; padding-bottom: calc(10px + var(--safe-b)); margin-bottom: calc(-24px - var(--safe-b)); background: linear-gradient(transparent, var(--bg) 40%); }
 .set-card { gap: 14px; }
 .stepper { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 10px; align-items: center; }
 .stepper .icon-btn { width: 56px; height: 64px; font-size: 1.75rem; background: var(--surface-2); }
