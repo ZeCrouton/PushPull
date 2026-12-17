@@ -37,7 +37,7 @@ export function usesKg(ex, sets) {
 export function entriesFor(log, exId) {
   return log
     .filter((l) => Array.isArray(l.exercises))
-    .flatMap((l) => l.exercises.filter((e) => e.id === exId && e.sets.length).map((e) => ({ date: l.date, at: l.at || 0, sets: e.sets })))
+    .flatMap((l) => l.exercises.filter((e) => e.id === exId && e.sets.length).map((e) => ({ date: l.date, at: l.at || 0, sets: e.sets, feel: l.feel || '' })))
     .sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at);
 }
 
@@ -137,8 +137,9 @@ const FIRST_TIME = 0.75;
 const daysSince = (d) => Math.floor((Date.now() - new Date(d + 'T12:00:00').getTime()) / 864e5);
 const workLoad = (oneRm, reps, rir) => oneRm / (1 + (reps + rir) / 30);
 
-export function prescribe(item, log, { profile, rir = 2, deload = false }) {
+export function prescribe(item, log, { profile, rir: sessionRir = 2, deload = false }) {
   const ex = EXERCISE[item.id];
+  const rir = item.rir ?? sessionRir;
   const loaded = hasLoad(ex);
   const last = lastPerf(log, item.id);
   const lastHasKg = last && last.sets.some((x) => x.kg > 0);
@@ -160,12 +161,33 @@ export function prescribe(item, log, { profile, rir = 2, deload = false }) {
       const f = days >= 42 ? 0.8 : 0.9;
       out.kg = roundLoad(ex, top * f); out.reps = item.min;
       out.text = `Reprise après ${Math.round(days / 7)} semaines sans cet exercice : on repart un peu plus léger (${fmtKg(out.kg)} kg), puis la charge remonte séance après séance.`;
-    } else if (atTop.length >= item.sets && minReps >= item.max) {
-      out.kg = stepLoad(ex, top, 1); out.reps = item.min; out.up = true;
-      out.text = `Tu as fait ${item.max} ${unitWord} partout la dernière fois : on monte à ${fmtKg(out.kg)} kg et on repart à ${item.min} ${unitWord}`;
     } else {
-      out.kg = top; out.reps = Math.min(item.max, Math.max(item.min, minReps + 1));
-      out.text = `Même charge que la dernière fois. Tu as fait ${minReps} ${unitWord} au plus dur : vise ${out.reps}.`;
+      const hist = entriesFor(log, item.id);
+      const prev = hist.length > 1 ? hist[hist.length - 2] : null;
+      const prevMin = prev && prev.sets.some((x) => x.kg === top) ? Math.min(...prev.sets.filter((x) => x.kg === top).map((x) => x.reps)) : Infinity;
+      const next = stepLoad(ex, top, 1);
+      // Saut de charge de plus de 10 % (haltères légers, machines…) : on gagne d'abord 2 répétitions de plus.
+      const bigJump = top > 0 && (next - top) / top > 0.1;
+      const ceiling = item.max + (bigJump && item.unit === 'reps' ? 2 : 0);
+      if (item.unit === 'reps' && minReps < item.min && prevMin < item.min) {
+        // Deux séances de suite sous la fourchette : on redescend pour repartir propre.
+        let down = roundLoad(ex, top * 0.92);
+        if (down >= top) down = stepLoad(ex, top, -1);
+        out.kg = Math.max(0, down); out.reps = item.min;
+        out.text = `Deux séances sous ${item.min} ${unitWord} à ${fmtKg(top)} kg : on redescend à ${fmtKg(out.kg)} kg pour repartir sur de bonnes bases.`;
+      } else if (atTop.length >= item.sets && minReps >= ceiling && last.feel !== 'dur') {
+        out.kg = next; out.reps = item.min; out.up = true;
+        out.text = `Tu as fait ${minReps} ${unitWord} partout la dernière fois : on monte à ${fmtKg(out.kg)} kg et on repart à ${item.min} ${unitWord}`;
+      } else if (atTop.length >= item.sets && minReps >= ceiling) {
+        out.kg = top; out.reps = item.max;
+        out.text = 'Tu as trouvé la dernière séance dure : on garde la même charge pour bien la maîtriser avant de monter.';
+      } else {
+        const gain = last.feel === 'facile' ? 2 : 1;
+        out.kg = top; out.reps = Math.min(ceiling, Math.max(item.min, minReps + gain));
+        out.text = minReps >= item.max && bigJump
+          ? `Le prochain saut (${fmtKg(next)} kg) est gros : gagne d'abord des répétitions, vise ${out.reps}.`
+          : `Même charge que la dernière fois. Tu as fait ${minReps} ${unitWord} au plus dur : vise ${out.reps}.`;
+      }
     }
   } else if (loaded) {
     const oneRm = estimate1RM(ex, profile);
@@ -298,3 +320,26 @@ export function weeklySets(log, weeks = 8, now = new Date()) {
 }
 
 export { fmtKg };
+
+// Signes de fatigue sur les 14 derniers jours : exercices dont les 2 dernières séances
+// sont sous le meilleur niveau d'avant (de 3 % ou plus), ou 2 séances de suite jugées dures.
+export function fatigue(log, now = new Date()) {
+  const since = new Date(now.getTime() - 14 * 864e5).toISOString().slice(0, 10);
+  const recent = log.filter((l) => Array.isArray(l.exercises) && l.date >= since);
+  const ids = [...new Set(recent.flatMap((l) => l.exercises.map((e) => e.id)))];
+  const dropping = [];
+  for (const id of ids) {
+    const ex = EXERCISE[id];
+    if (!ex) continue;
+    const list = entriesFor(log, id);
+    if (list.length < 4) continue;
+    const scores = list.map((e) => score(ex, e.sets));
+    const [a, b] = scores.slice(-2);
+    const best = Math.max(...scores.slice(0, -2));
+    if (best > 0 && a < best * 0.97 && b < best * 0.97 && list[list.length - 1].date >= since) dropping.push(id);
+  }
+  const feels = log.filter((l) => Array.isArray(l.exercises)).slice(-2).map((l) => l.feel);
+  const hard = feels.length === 2 && feels.every((f) => f === 'dur');
+  const tired = hard || (dropping.length >= 2 && dropping.length >= ids.length * 0.3);
+  return { tired, dropping, hard };
+}

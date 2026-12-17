@@ -415,7 +415,13 @@ export function prescription(ex, sets, muscle, ctx, { secondary = false } = {}) 
     [min, max] = ex.id === 'farmer' ? [30, 45] : t;
   }
   const rest = ctx.goal === 'force' && type === 'c' && secondary ? REST.force.c - 60 : REST[ctx.goal][type];
-  return { id: ex.id, muscle, sets: Math.max(1, sets), min, max, unit: ex.u, rest };
+  // Marge d'effort par exercice : plus de marge sur les gros mouvements lourds, moins sur l'isolation.
+  let rir = ctx.rir;
+  if (ctx.rir < 3) {
+    const heavy = type === 'c' && hasLoad(ex) && HEAVY.includes(ex.p);
+    rir = heavy ? Math.max(ctx.rir, 2) : type === 'i' ? Math.max(0, ctx.rir - 1) : ctx.rir;
+  }
+  return { id: ex.id, muscle, sets: Math.max(1, sets), min, max, unit: ex.u, rest, rir };
 }
 
 export function estimate(s) {
@@ -438,6 +444,7 @@ export function estimate(s) {
 // ni deux gros mouvements de jambes ensemble.
 const PAIRS = [['biceps', 'triceps'], ['mollets', 'abdos'], ['pecs', 'dos'], ['epaules', 'abdos'], ['fessiers', 'abdos'], ['lombaires', 'abdos'], ['quadris', 'ischios'], ['epaules', 'dos'], ['mollets', 'lombaires'], ['epaules', 'mollets'], ['triceps', 'abdos'], ['biceps', 'mollets'], ['epaules', 'pecs']];
 const LEG_HEAVY = ['squat', 'charniere', 'fente', 'thrust'];
+const HEAVY = ['squat', 'charniere', 'plat', 'incline', 'press', 'thrust'];
 
 function makeSupersets(s, duree, ctx) {
   let n = 0;
@@ -522,19 +529,26 @@ export function weekInfo(startISO, now = new Date()) {
   return { week, block: Math.floor(weeks / BLOCK_WEEKS) + 1, deload: week === BLOCK_WEEKS };
 }
 
-// Ajuste séries et RIR selon la semaine du bloc.
-export function forWeek(session, week, baseRir) {
+// Ajuste séries et marge d'effort selon la semaine du bloc :
+// semaine 1 plus facile, semaines 3 à 5 une série de plus sur le 1er mouvement de chaque gros muscle
+// (jusqu'à 5 min de plus que la durée choisie), semaines 4 et 5 un peu plus dures, semaine 6 légère.
+export function forWeek(session, week, baseRir, { duree = 0 } = {}) {
   const deload = week === BLOCK_WEEKS;
-  let rir = baseRir;
-  if (week === 1) rir = baseRir + 1;
-  else if (week >= 4 && week <= 5 && baseRir > 1) rir = baseRir - 1;
-  if (deload) rir = 4;
-  return {
-    ...session,
-    rir,
-    deload,
-    exercises: session.exercises.map((e) => ({ ...e, sets: deload ? Math.max(1, Math.ceil(e.sets / 2)) : e.sets }))
-  };
+  const shift = (r) => (deload ? 4 : week === 1 ? r + 1 : week >= 4 && week <= 5 && r > 1 ? r - 1 : r);
+  const exercises = session.exercises.map((e) => ({ ...e, rir: shift(e.rir ?? baseRir), sets: deload ? Math.max(1, Math.ceil(e.sets / 2)) : e.sets }));
+  const out = { ...session, rir: shift(baseRir), deload, exercises, extra: 0 };
+  if (!deload && week >= 3 && duree) {
+    const seen = new Set();
+    for (const e of exercises) {
+      if (!BIG.includes(e.muscle) || seen.has(e.muscle) || EXERCISE[e.id]?.t !== 'c' || e.sets >= 5) continue;
+      seen.add(e.muscle);
+      e.sets++;
+      // Jusqu'à 5 minutes de plus que la durée choisie, pas au-delà.
+      if (estimate(out) > duree + 5) e.sets--;
+      else out.extra++;
+    }
+  }
+  return out;
 }
 
 // ---------- Remplacement d'un exercice ----------

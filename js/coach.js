@@ -55,7 +55,7 @@ export function coachTips(p, program) {
 
   tips.push({ id: 'freq', title: `Fréquence : ${f.label}`, text: `${f.text} Des séances de ${m1} à ${m2} minutes suffisent : la régularité compte plus que la durée.`.trim() });
   tips.push({ id: 'repos', title: 'Récupération', text: 'Laisse au moins 48 h avant de retravailler un même muscle : ton programme est déjà réparti pour ça. Vise 7 à 9 h de sommeil, c’est là que le muscle se construit.' });
-  tips.push({ id: 'progression', title: 'Comment progresser', text: 'Note chaque séance. Ajoute une répétition d’une fois sur l’autre ; quand tu atteins le haut de la fourchette sur toutes les séries, l’app augmente la charge. Une technique propre avant tout.' });
+  tips.push({ id: 'progression', title: 'Comment progresser', text: 'Note chaque séance et dis comment tu l’as ressentie. Ajoute une répétition d’une fois sur l’autre ; quand tu atteins le haut de la fourchette sur toutes les séries, l’app augmente la charge. Si tu restes sous la fourchette deux fois de suite, elle redescend un peu pour repartir propre. Une technique propre avant tout.' });
 
   // Alimentation : repères généraux selon l'objectif.
   if (minor) {
@@ -73,7 +73,7 @@ export function coachTips(p, program) {
     tips.push({ id: 'cardio', title: 'Activité en dehors des séances', text: 'Ajoute 2 à 3 séances de cardio léger de 20 à 30 minutes (marche rapide, vélo, rameur) ou vise 8 000 pas par jour. Les recommandations santé tournent autour de 150 minutes d’activité modérée par semaine.' });
   }
   tips.push({ id: 'eau', title: 'Hydratation', text: 'Bois régulièrement dans la journée, environ 1,5 à 2 L, un peu plus les jours d’entraînement et quand il fait chaud.' });
-  tips.push({ id: 'deload', title: `La semaine ${BLOCK_WEEKS} est plus légère`, text: 'Moitié moins de séries, charges habituelles sans forcer. Ne la saute pas : c’est elle qui te permet de repartir plus fort sur le bloc suivant.' });
+  tips.push({ id: 'deload', title: `La semaine ${BLOCK_WEEKS} est plus légère`, text: 'Moitié moins de séries, charges habituelles sans forcer. Ne la saute pas : c’est elle qui te permet de repartir plus fort sur le bloc suivant. Si tes perfs baissent avant, l’app te proposera de l’avancer.' });
   const timeline = p.objectif === 'seche'
     ? 'Les premiers changements se voient en 4 à 8 semaines si tu es régulier à l’entraînement et à table.'
     : 'Tu gagnes en force dès les 2 à 4 premières semaines (ton système nerveux apprend), les changements visibles arrivent vers 8 à 12 semaines de régularité.';

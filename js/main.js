@@ -2,7 +2,7 @@
 
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
 import { generate, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, targetSets, hasGear, BLOCK_WEEKS } from './engine.js';
-import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg } from './progress.js';
+import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg, fatigue } from './progress.js';
 import { EXERCISE, EXERCISES } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
@@ -150,7 +150,7 @@ function sessionById(id) {
 
 // Consigne de la semaine du bloc. Séances perso : on garde les séries choisies par l'utilisateur.
 function planFor(base) {
-  const s = forWeek(base, currentWeek().week, prog().rir);
+  const s = forWeek(base, currentWeek().week, prog().rir, { duree: base.custom ? 0 : Number(state.profile.duree) || 60 });
   if (base.custom) s.exercises = base.exercises.map((e) => ({ ...e }));
   return s;
 }
@@ -309,6 +309,16 @@ function viewEmpty(tab) {
   ${tabbar(tab)}`;
 }
 
+// Perfs en baisse ou séances jugées dures : on propose d'avancer la semaine légère.
+function fatigueNotice(wk) {
+  if (wk.deload || wk.week < 3 || state.settings.fatigueSeen === todayISO(mondayOf())) return '';
+  const f = fatigue(state.log);
+  if (!f.tired) return '';
+  const why = f.hard ? 'Tes deux dernières séances t’ont paru dures' : `Tes perfs baissent sur ${f.dropping.length} exercices`;
+  return `<div class="notice warn" style="gap:8px"><span><b>${why}.</b> C’est souvent de la fatigue accumulée. Une semaine légère maintenant te fera repartir plus fort, et un nouveau bloc commencera lundi prochain.</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm light" data-act="deload-now">Passer en semaine légère</button><button class="btn sm ghost" data-act="fatigue-dismiss">Pas maintenant</button></div></div>`;
+}
+
 function viewHome() {
   const p = prog();
   if (!p.sessions.length) return viewEmpty('accueil');
@@ -336,6 +346,7 @@ function viewHome() {
     </div>
     ${coach(doneToday ? 'Bien joué pour aujourd’hui ! Repose-toi, le prochain épisode arrive vite.' : isToday ? `Salut${state.profile.prenom ? ' ' + state.profile.prenom : ''} ! Aujourd’hui : ${focus.name}. ${s.exercises.length} scènes, environ ${mins(focus)} min. On y va ?` : `Pas d’épisode aujourd’hui : récupère bien. Prochain épisode ${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][focus.day]} : ${focus.name}.`)}
     ${state.live ? `<a class="notice ok" href="#/go" style="text-decoration:none;flex-direction:row;align-items:center;justify-content:space-between"><span><b>Séance en cours :</b> ${esc(state.live.name)}</span><span class="btn sm light">Reprendre</span></a>` : ''}
+    ${fatigueNotice(wk)}
     ${wk.deload ? '<div class="notice"><span><b>Semaine de récupération.</b> Moitié moins de séries, effort léger : c’est là que tu récupères et progresses.</span></div>' : ''}
     <h2 class="sec-title">Ma semaine</h2>
     <div class="grid7 week" aria-label="Ta semaine">
@@ -460,10 +471,16 @@ function viewSession(id) {
     ${base.custom ? `<a class="btn sm soft" style="align-self:flex-start" href="${id === 'j0' ? '#/creer/jour' : `#/creer/seance/${id.slice(1)}`}">${icon.edit(16)} Modifier mes exercices</a>` : ''}
     ${s.deload && base.custom ? '<div class="notice"><span><b>Semaine de récupération :</b> le coach conseille de faire environ moitié moins de séries et de ne pas forcer.</span></div>' : ''}
     ${s.deload && !base.custom ? '<div class="notice"><span><b>Semaine de récupération :</b> moitié moins de séries, charges habituelles mais sans forcer.</span></div>' : ''}
-    <div class="card flat" style="gap:6px">
-      <b>Effort : garde ${s.rir} répétition${s.rir > 1 ? 's' : ''} en réserve</b>
-      <span class="small muted">Arrête chaque série quand tu sens qu’il te reste encore ${s.rir} répétition${s.rir > 1 ? 's' : ''} propre${s.rir > 1 ? 's' : ''}. Quand tu fais le haut de la fourchette sur toutes les séries, augmente la charge.</span>
-    </div>
+    ${s.extra ? `<div class="notice"><span><b>Semaine ${wk.week} : on monte en volume.</b> Une série de plus sur ${s.extra > 1 ? `${s.extra} gros mouvements` : 'le gros mouvement'} de la séance (quelques minutes de plus).</span></div>` : ''}
+    ${(() => {
+      const rirs = [...new Set(s.exercises.map((e) => e.rir ?? s.rir))].sort((a, b) => a - b);
+      const lo = rirs[0] ?? s.rir, hi = rirs[rirs.length - 1] ?? s.rir;
+      const n = lo === hi ? `${lo} répétition${lo > 1 ? 's' : ''}` : `${lo} à ${hi} répétitions`;
+      return `<div class="card flat" style="gap:6px">
+      <b>Effort : garde ${n} en réserve</b>
+      <span class="small muted">Arrête chaque série quand tu sens qu’il te reste encore ${n} propre${hi > 1 ? 's' : ''}${lo === hi ? '' : ' : plus de marge sur les gros mouvements lourds, moins sur l’isolation (indiqué sur chaque exercice)'}. Quand tu fais le haut de la fourchette sur toutes les séries, la charge monte.</span>
+    </div>`;
+    })()}
     ${state.settings.warmup === false
       ? '<button class="btn sm ghost" data-act="setting-toggle" data-key="warmup" style="align-self:flex-start">Réafficher l’échauffement</button>'
       : `<div class="card flat" style="gap:6px">
@@ -493,6 +510,7 @@ function viewSession(id) {
           <span class="small muted">${e.ss ? 'repos après le superset' : 'repos'} ${e.rest >= 120 ? `${Math.floor(e.rest / 60)} min${e.rest % 60 ? ` ${e.rest % 60}` : ''}` : `${e.rest} s`}</span>
         </div>
         ${plan.warmup.length && state.settings.warmup !== false ? `<span class="small"><b>Échauffement avant tes ${e.sets} séries :</b> ${plan.warmup.map((w) => `${fmtKg(w.kg)} kg × ${w.reps}`).join(', ')}</span>` : ''}
+        ${new Set(s.exercises.map((x) => x.rir ?? s.rir)).size > 1 ? `<span class="small">Garde <b>${e.rir ?? s.rir}</b> rép. en réserve</span>` : ''}
         <span class="small muted">${esc(plan.text)}</span>
         <ul class="cues">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
         <button class="btn sm soft" style="align-self:flex-start" data-act="swap-open" data-s="${id}" data-i="${i}">${icon.swap(16)} Remplacer</button>
@@ -847,7 +865,7 @@ function liveWork(L) {
       </div>
       ${loaded ? stepper('kg', 'load-step', perDumbbell(ex) ? 'kg par haltère' : 'kg', set.kg.replace('.', ','), `Diminuer la charge de ${fmtKg(item.plan.step)} kg`, `Augmenter la charge de ${fmtKg(item.plan.step)} kg`) : ''}
       ${stepper('reps', 'reps-step', sec ? 'secondes' : 'répétitions', set.reps, sec ? '5 secondes de moins' : 'Une répétition de moins', sec ? '5 secondes de plus' : 'Une répétition de plus')}
-      <span class="small muted" style="text-align:center">Garde ${L.rir} rép. en réserve</span>
+      <span class="small muted" style="text-align:center">Garde ${item.rir ?? L.rir} rép. en réserve</span>
       ${!started && item.plan.warmup.length && state.settings.warmup !== false ? `<span class="small" style="text-align:center"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
     </div>` : `<div class="notice ok"><span><b>Toutes les séries sont faites.</b></span></div>`}
     ${set && !started ? `${coach(tip, item.plan.up ? 'wow' : 'smile')}<p class="small muted hide-bd">${esc(tip)}</p>` : ''}
@@ -976,6 +994,11 @@ function viewSummary() {
     ${prs.length ? `<p class="group-title">Nouveaux records</p>
     <div class="list">${prs.map((r) => `<div class="row"><span style="color:var(--accent-text)">${icon.star(16)}</span><span class="lbl">${exLink(r.id)}</span><span class="val">${r.loaded ? `<span class="small">max théorique</span><br>${Math.round(r.before)} → <b style="color:var(--text)">${Math.round(r.now)} kg</b>` : `${Math.round(r.before)} → <b style="color:var(--text)">${Math.round(r.now)}</b>`}</span></div>`).join('')}</div>` : ''}
     ${coach(prs.length ? `Incroyable ! ${plural(prs.length, 'nouveau record', 'nouveaux records')} aujourd’hui. Repose-toi bien, la suite au prochain épisode.` : 'Belle séance ! Chaque épisode te rapproche de ton objectif. Repose-toi bien.', 'wow')}
+    <div class="card flat" style="gap:8px">
+      <b>Comment c’était ?</b>
+      <div class="chips" role="group" aria-label="Ressenti de la séance">${[['facile', 'Facile'], ['ok', 'Bien'], ['dur', 'Trop dur']].map(([v, l]) => `<button class="chip" data-act="feel" data-val="${v}" aria-pressed="${entry.feel === v}">${l}</button>`).join('')}</div>
+      <span class="small muted">${entry.feel === 'facile' ? 'Noté : la prochaine fois, on vise plus de répétitions.' : entry.feel === 'dur' ? 'Noté : la prochaine fois, on garde les mêmes charges avant de monter.' : entry.feel === 'ok' ? 'Noté : on continue comme ça.' : 'Ta réponse ajuste ta prochaine séance.'}</span>
+    </div>
     <p class="group-title">Détail</p>
     <div class="list">${entry.exercises.map((e) => `<div class="row"><span class="lbl">${exLink(e.id)}</span><span class="val">${esc(formatSets(e.sets, hasLoad(EXERCISE[e.id]), e.unit))}</span></div>`).join('')}</div>
     <div class="grow"></div>
@@ -1080,7 +1103,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.13.0</b>
+      <b>PushPull · version 1.14.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -2214,6 +2237,21 @@ const actions = {
   import: () => app.querySelector('[data-import-input]')?.click(),
   'reset-ask': () => { ui.sheet = { type: 'confirm', title: 'Tout effacer ?', text: 'Profil, programme et historique seront supprimés de cet appareil. Exporte une sauvegarde avant si tu veux les garder.', ok: 'Tout effacer', act: 'reset-confirm', danger: true }; drawOverlay(); },
   'reset-confirm': () => { state = reset(); draft = null; ui.sheet = null; applyLook(); go('#/bienvenue'); },
+  'deload-now': () => {
+    // Cette semaine devient la semaine 6 du bloc en cours ; le bloc suivant démarre lundi prochain.
+    const wk = currentWeek();
+    const next = mondayOf(); next.setDate(next.getDate() + 7);
+    const start = new Date(next); start.setDate(start.getDate() - wk.block * BLOCK_WEEKS * 7);
+    state.startDate = todayISO(start);
+    persist(); render(); toast('Semaine légère activée');
+  },
+  'fatigue-dismiss': () => { state.settings.fatigueSeen = todayISO(mondayOf()); persist(); render(); },
+  feel: (el) => {
+    const entry = ui.summary?.entry || [...state.log].reverse().find((l) => l.exercises);
+    if (!entry) return;
+    entry.feel = entry.feel === el.dataset.val ? '' : el.dataset.val;
+    persist(); render();
+  },
   'new-block-ask': () => { ui.sheet = { type: 'confirm', title: 'Recommencer un bloc ?', text: 'Le programme repart en semaine 1. Ton historique est conservé.', ok: 'Recommencer', act: 'new-block-confirm' }; drawOverlay(); },
   'new-block-confirm': () => { state.startDate = todayISO(); persist(); ui.sheet = null; drawOverlay(); toast('Nouveau bloc : semaine 1'); }
 };
