@@ -135,6 +135,15 @@ export const STEPS = [
         <div class="grid2">
           ${EQUIPMENT.filter((e) => e.g === g.id && !(hideModules && MULTI_BENCH.includes(e.id))).map(toggle).join('')}
         </div>
+        ${g.id === 'machines' && ['poulie', 'machines', 'presse', 'leg_ext_curl', 'butterfly'].some((id) => d.materiel.includes(id)) ? `
+        <div class="grid2">
+          ${d.materiel.includes('poulie') ? num('poulieMax', 'Poulie : charge max', d.poulieMax, 'kg', 5, 300) : ''}
+          ${d.materiel.includes('machines') ? num('machinesMax', 'Machines guidées : charge max', d.machinesMax, 'kg', 5, 400) : ''}
+          ${d.materiel.includes('presse') ? num('presseMax', 'Presse : charge max', d.presseMax, 'kg', 20, 1000) : ''}
+          ${d.materiel.includes('leg_ext_curl') ? num('legMax', 'Leg ext. / curl : charge max', d.legMax, 'kg', 5, 300) : ''}
+          ${d.materiel.includes('butterfly') ? num('butterflyMax', 'Butterfly : charge max', d.butterflyMax, 'kg', 5, 300) : ''}
+        </div>
+        <p class="small muted" style="margin-top:-6px">Facultatif : la pile ou les plaques les plus lourdes. L’app ne proposera jamais plus.</p>` : ''}
         ${g.id === 'libres' && (d.materiel.includes('halteres') || d.materiel.includes('kettlebell')) ? `
         <div class="grid2">
           ${d.materiel.includes('halteres') ? num('halteresMax', 'Haltères : charge max', d.halteresMax, 'kg', 1, 100) : ''}

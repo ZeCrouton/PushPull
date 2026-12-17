@@ -59,7 +59,7 @@ const RATIO = {
   ext_nuque: 0.28, kickback: 0.09, pullover: 0.28, squat_goblet: 0.42, fentes: 0.26, fentes_bulgares: 0.22,
   sdt_roumain_halt: 0.36, hip_thrust_halt: 0.55, mollets_halt: 0.35, curl_poignets: 0.16, farmer: 0.4,
   curl_kb: 0.18, rowing_kb: 0.38, swing_kb: 0.3,
-  presse: 2.0, presse_pecs: 0.8, tirage_vertical: 0.8, rowing_poulie: 0.8, rowing_machine: 0.8,
+  presse: 2.0, presse_pecs: 0.8, tirage_vertical: 0.65, rowing_poulie: 0.65, rowing_machine: 0.65,
   dm_machine: 0.55, pec_deck: 0.6, ecarte_poulie: 0.2, elev_lat_poulie: 0.07, face_pull: 0.32,
   ext_poulie: 0.42, curl_poulie: 0.36, crunch_poulie: 0.5, kick_poulie: 0.15, leg_ext: 0.7, leg_curl: 0.55,
   abduction_machine: 0.8, mollets_presse: 1.5, mollets_assis: 0.8, pallof: 0.12,
@@ -160,12 +160,12 @@ export function prescribe(item, log, { profile, rir = 2, deload = false }) {
     }
   }
 
-  // Plafond du matériel : charge max des haltères ou de la kettlebell.
+  // Plafond du matériel : charge max des haltères, de la kettlebell, de la poulie ou des machines.
   const cap = gearCap(ex, profile);
   if (cap && out.kg !== '' && out.kg > cap) {
     out.kg = cap;
     out.reps = item.max;
-    out.text = `Tes ${gearOf(ex).includes('halteres') ? 'haltères' : 'kettlebells'} vont jusqu'à ${fmtKg(cap)} kg : vise le haut de la fourchette, ralentis la descente (3 s) et marque une pause en bas.`;
+    out.text = `Ton matériel (${CAP_LABEL[gearOf(ex).find((id) => CAP_LABEL[id])] || 'matériel'}) va jusqu'à ${fmtKg(cap)} kg : vise le haut de la fourchette, ralentis la descente (3 s) et marque une pause en bas.`;
     out.capped = true;
   }
   // Réglages choisis par l'utilisateur dans ses séances : ils priment sur la suggestion.
@@ -176,6 +176,9 @@ export function prescribe(item, log, { profile, rir = 2, deload = false }) {
   return out;
 }
 
+// Matériel à pile ou à plaques : champ du profil qui donne sa charge maximale.
+const STACK_FIELD = { poulie: 'poulieMax', machines: 'machinesMax', presse: 'presseMax', leg_ext_curl: 'legMax', butterfly: 'butterflyMax' };
+
 export function gearCap(ex, profile) {
   const g = gearOf(ex);
   const h = Number(profile.halteresMax) || 0;
@@ -183,8 +186,12 @@ export function gearCap(ex, profile) {
   if (g.includes('halteres') && g.includes('kettlebell')) return h && k ? Math.max(h, k) : 0;
   if (g.includes('halteres')) return h;
   if (g.includes('kettlebell')) return k;
-  return 0;
+  // Poulie, machines, presse… : si plusieurs matériels sont possibles, on prend le plus généreux ; un seul inconnu = pas de plafond.
+  const caps = g.filter((id) => STACK_FIELD[id]).map((id) => Number(profile[STACK_FIELD[id]]) || 0);
+  return caps.length && caps.every(Boolean) ? Math.max(...caps) : 0;
 }
+
+const CAP_LABEL = { halteres: 'haltères', kettlebell: 'kettlebells', poulie: 'poulies', machines: 'machines', presse: 'presse', leg_ext_curl: 'machines', butterfly: 'butterfly' };
 
 // Séries d'échauffement pour les gros mouvements chargés.
 export function warmupFor(item, kg) {
