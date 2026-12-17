@@ -79,9 +79,10 @@ function blockedByZone(ex, zones) {
 }
 
 // Exercices possibles pour un muscle, classés du plus pertinent au moins pertinent.
-export function candidates(muscle, ctx, { allowHarder = true } = {}) {
+export function candidates(muscle, ctx, { allowHarder = true, keepEasier = false } = {}) {
   let base = EXERCISES.filter((e) => e.m === muscle && hasGear(e, ctx.gear) && !blockedByZone(e, ctx.zones) && !ctx.exclus.has(e.id));
-  if (ctx.level !== 'debutant' && !ctx.prudent) {
+  // Pour construire le programme, on garde la version difficile et on écarte sa version facile ; au remplacement, l'utilisateur peut choisir la facile.
+  if (ctx.level !== 'debutant' && !ctx.prudent && !keepEasier) {
     const ids = new Set(base.filter((e) => e.d <= ctx.maxDiff).map((e) => e.id));
     base = base.filter((e) => !(e.r && ids.has(e.r)));
   }
@@ -411,14 +412,14 @@ export function forWeek(session, week, baseRir) {
 export function alternatives(profile, item, session) {
   const ctx = context(profile);
   const used = new Set(session.exercises.map((e) => e.id));
-  return candidates(item.muscle, ctx).filter((e) => !used.has(e.id));
+  return candidates(item.muscle, ctx, { keepEasier: true }).filter((e) => !used.has(e.id));
 }
 
 // Exercices d'un autre muscle, au choix de l'utilisateur (pour aujourd'hui seulement).
 export function alternativesFor(profile, muscle, session) {
   const ctx = context(profile);
   const used = new Set(session.exercises.map((e) => e.id));
-  return candidates(muscle, ctx).filter((e) => !used.has(e.id));
+  return candidates(muscle, ctx, { keepEasier: true }).filter((e) => !used.has(e.id));
 }
 
 export function swap(profile, item, newId) {
