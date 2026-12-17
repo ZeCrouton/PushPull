@@ -10,7 +10,7 @@ import { coachTips, tipOfDay, recommendedDays, frequencyAdvice } from './coach.j
 import { esc, icon, plural, formatPresc, coach } from './ui.js';
 import { applyAccent, isHex, applyStyle, STYLES } from './theme.js';
 import { chartSvg, weightSection, bodySection, calendarSection, volumeSection, recordsSection, stagnationSection, goalsSection, badgesSection } from './progres-ui.js';
-import { cleanWeights, weightVerdict, targetProgress, setsByMuscle, muscleLevels, volumeStats, monthGrid, recentRecords, allRecordsCount, progression, stagnating, goalProgress, badgeList, bestKg, toISO, mondayOf as statsMonday, dayOf } from './stats.js';
+import { cleanWeights, weightVerdict, targetProgress, setsByMuscle, muscleLevels, volumeStats, liftedLike, monthGrid, recentRecords, allRecordsCount, progression, stagnating, goalProgress, badgeList, bestKg, toISO, mondayOf as statsMonday, dayOf } from './stats.js';
 import { shareCardImage } from './share.js';
 import { catalog, defaultSets, buildSession, buildProgram, review } from './custom.js';
 import { animate } from './preview.js';
@@ -324,6 +324,20 @@ function backupNotice() {
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm light" data-act="export">Sauvegarder maintenant</button><button class="btn sm ghost" data-act="backup-later">Plus tard</button></div></div>`;
 }
 
+// Après la séance : un petit bilan chiffré à la place du simple « bien joué ».
+function doneRecap(entry) {
+  const sets = (entry.exercises || []).reduce((t, e) => t + e.sets.length, 0);
+  if (!sets) return '';
+  const vol = Math.round(totalVolume(entry));
+  const prs = recordsOf(entry, state.log.slice(0, state.log.indexOf(entry)));
+  const bits = [plural(sets, 'série')];
+  if (vol) bits.push(`${vol.toLocaleString('fr-FR')} kg soulevés`);
+  if (entry.duration >= 60) bits.push(`${Math.round(entry.duration / 60)} min`);
+  const thing = vol >= 100 ? liftedLike(vol) : '';
+  return `<span class="small" style="display:block;margin-top:4px">${bits.join(' · ')}${thing ? `, ${thing}` : ''}.</span>`
+    + (prs.length ? `<span class="small" style="display:block;margin-top:4px"><b>${prs.length > 1 ? `${prs.length} records battus` : 'Record battu'} :</b> ${esc(prs.slice(0, 2).map((r) => r.name).join(', '))}${prs.length > 2 ? ` et ${prs.length - 2} autre${prs.length > 3 ? 's' : ''}` : ''}.</span>` : '');
+}
+
 function fatigueNotice(wk) {
   if (wk.deload || wk.week < 3 || state.settings.fatigueSeen === todayISO(mondayOf())) return '';
   const f = fatigue(state.log);
@@ -371,7 +385,7 @@ function viewHome() {
         return `<div class="d"><span aria-hidden="true">${d}</span><span class="b ${cls}" role="img" aria-label="${label}">${doneDays.has(i) ? icon.check(16) : ''}</span></div>`;
       }).join('')}
     </div>
-    ${doneToday ? `<div class="notice ok" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px"><span><b>Bien joué, séance faite aujourd’hui.</b> Récupère bien.</span><button class="btn sm soft" data-act="undo-ask" data-idx="${state.log.indexOf(doneToday)}">Supprimer la séance</button></div>` : ''}
+    ${doneToday ? `<div class="notice ok" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px"><span><b>Bien joué, séance faite aujourd’hui.</b> Récupère bien.${doneRecap(doneToday)}</span><button class="btn sm soft" data-act="undo-ask" data-idx="${state.log.indexOf(doneToday)}">Supprimer la séance</button></div>` : ''}
     <h2 class="sec-title">Ma séance</h2>
     <div class="card hero">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -1126,7 +1140,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.17.0</b>
+      <b>PushPull · version 1.18.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
