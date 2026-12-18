@@ -100,7 +100,6 @@ function toast(text) {
 
 function regenerate() {
   state.program = generate(state.profile);
-  if (!state.startDate) state.startDate = todayISO();
   persist();
 }
 
@@ -284,6 +283,8 @@ function sessionForToday() {
 
 // Séances de cette semaine dont le jour est passé sans avoir été faites (ni remplacées ce jour-là).
 function missedSessions() {
+  // Le décompte démarre à la première séance enregistrée : rien à rattraper avant.
+  if (!state.startDate) return [];
   const today = weekdayIndex();
   const done = sessionsThisWeek();
   const monday = mondayOf();
@@ -291,7 +292,7 @@ function missedSessions() {
     if (s.day >= today || done.some((l) => l.session === s.id || weekdayIndex(new Date(l.date + 'T12:00')) === s.day)) return false;
     // Rien à rattraper avant le début du programme.
     const date = new Date(monday); date.setDate(date.getDate() + s.day); date.setHours(23, 59);
-    return !state.startDate || date >= new Date(state.startDate);
+    return date >= new Date(state.startDate);
   }).sort((a, b) => a.day - b.day);
 }
 
@@ -1141,7 +1142,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.19.0</b>
+      <b>PushPull · version 1.19.1</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1805,7 +1806,6 @@ const actions = {
     if (i < STEPS.length - 1) { go(`#/questionnaire/${i + 2}`); return; }
     state.profile = clone(draft);
     state.onboarded = true;
-    state.startDate = state.startDate || todayISO();
     regenerate();
     draft = null;
     go('#/pret');
@@ -2256,6 +2256,7 @@ const actions = {
   'sheet-close': () => { ui.sheet = null; drawOverlay(); },
   done: (el) => {
     const s = sessionById(el.dataset.s);
+    if (!state.startDate) state.startDate = todayISO();
     state.log.push({ date: todayISO(), at: Date.now(), session: s.id, name: s.name });
     persist();
     go('#/accueil');
@@ -2344,6 +2345,7 @@ function finishLive() {
   };
   const prs = recordsOf(entry, state.log);
   const complete = L.items.every((it) => it.log.every((x) => x.done));
+  if (!state.startDate) state.startDate = todayISO();
   state.log.push(entry);
   state.live = null;
   ui.summary = { entry, prs, complete };
