@@ -1041,7 +1041,8 @@ function viewSummary() {
     <div class="list">${entry.exercises.map((e) => `<div class="row"><span class="lbl">${exLink(e.id)}</span><span class="val">${esc(formatSets(e.sets, hasLoad(EXERCISE[e.id]), e.unit))}</span></div>`).join('')}</div>
     <div class="grow"></div>
     <div class="footer">
-      <a class="btn" href="#/accueil">${T('back')}</a>
+      ${state.settings.coachSync ? `<a class="btn" href="${coachLink(entry)}">Envoyer à NVZ coach</a>` : ''}
+      <a class="btn${state.settings.coachSync ? ' ghost' : ''}" href="#/accueil">${T('back')}</a>
       <a class="btn ghost" href="#/progres">Voir mes progrès</a>
       <button class="btn ghost" data-act="undo-ask" data-idx="${state.log.indexOf(entry)}" style="font-size:0.875rem;color:var(--muted)">Supprimer cette séance de l’historique</button>
     </div>
@@ -1131,6 +1132,7 @@ function viewSettings() {
       <button class="row" data-act="setting-toggle" data-key="sound" aria-pressed="${state.settings.sound !== false}"><span class="lbl">Bip en fin de repos</span><span class="switch" aria-hidden="true"></span></button>
       <button class="row" data-act="setting-toggle" data-key="warmup" aria-pressed="${state.settings.warmup !== false}"><span class="lbl">Afficher l’échauffement</span><span class="switch" aria-hidden="true"></span></button>
       <button class="row" data-act="setting-toggle" data-key="vibrate" aria-pressed="${state.settings.vibrate !== false}"><span class="lbl">Vibration en fin de repos</span><span class="switch" aria-hidden="true"></span></button>
+      <button class="row" data-act="coach-sync-toggle" aria-pressed="${!!state.settings.coachSync}"><span class="lbl">Envoyer mes séances à NVZ coach<br><span class="small muted">À la fin d’une séance, ouvre NVZ coach pour y ajouter tes exercices</span></span><span class="switch" aria-hidden="true"></span></button>
     </div>
     <p class="group-title">Mes données</p>
     <div class="list">
@@ -1142,7 +1144,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.19.1</b>
+      <b>PushPull · version 1.20.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -2252,6 +2254,7 @@ const actions = {
   'live-finish-confirm': () => { ui.sheet = null; drawOverlay(); finishLive(); },
   'chart-pick': (el) => { ui.chartEx = el.dataset.id; render(); app.querySelector('#f-chart')?.scrollIntoView({ block: 'center' }); },
   readout: (el) => { const out = el.closest('.card')?.querySelector('[data-readout]'); if (out) out.textContent = el.dataset.text; },
+  'coach-sync-toggle': () => { state.settings.coachSync = !state.settings.coachSync; persist(); render(); },
   'setting-toggle': (el) => { const k = el.dataset.key; state.settings[k] = state.settings[k] === false; persist(); render(); },
   'sheet-close': () => { ui.sheet = null; drawOverlay(); },
   done: (el) => {
@@ -2327,6 +2330,20 @@ const actions = {
   'new-block-confirm': () => { state.startDate = todayISO(); persist(); ui.sheet = null; drawOverlay(); toast('Nouveau bloc : semaine 1'); }
 };
 
+// Synchro semi-automatique avec NVZ coach : la séance est encodée dans un lien nvzcoach://import (rien ne transite par un serveur).
+function coachLink(entry) {
+  const data = {
+    v: 1, app: 'PushPull', date: entry.date, at: entry.at, duration: entry.duration || 0, name: entry.name,
+    exercises: entry.exercises.map((e) => ({ name: EXERCISE[e.id]?.name || e.id, muscle: e.muscle, unit: e.unit, sets: e.sets }))
+  };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `nvzcoach://import?d=${b64}`;
+}
+
+function openCoach(entry) {
+  try { const a = document.createElement('a'); a.href = coachLink(entry); a.click(); } catch { /* NVZ coach absent : rien */ }
+}
+
 function finishLive() {
   const L = state.live;
   const entry = {
@@ -2351,6 +2368,7 @@ function finishLive() {
   ui.summary = { entry, prs, complete };
   persist();
   go('#/bilan');
+  if (state.settings.coachSync) openCoach(entry);
 }
 
 let audio = null;
