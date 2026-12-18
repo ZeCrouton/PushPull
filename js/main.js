@@ -630,6 +630,7 @@ function viewLogEntry(i) {
     }).join('')}
     <div class="grow"></div>
     <div class="footer">
+      ${l.exercises?.length ? `<a class="btn soft" href="${coachLink(l)}">Envoyer à NVZ coach</a>` : ''}
       <a class="btn" href="#/progres">Terminé</a>
       <button class="btn ghost" data-act="undo-ask" data-idx="${i}">Supprimer la séance</button>
     </div>
@@ -1144,7 +1145,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.20.0</b>
+      <b>PushPull · version 1.20.1</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -2333,7 +2334,7 @@ const actions = {
 // Synchro semi-automatique avec NVZ coach : la séance est encodée dans un lien nvzcoach://import (rien ne transite par un serveur).
 function coachLink(entry) {
   const data = {
-    v: 1, app: 'PushPull', date: entry.date, at: entry.at, duration: entry.duration || 0, name: entry.name,
+    v: 1, app: 'PushPull', date: entry.date, at: entry.at || new Date(`${entry.date}T18:00`).getTime(), duration: entry.duration || 0, name: entry.name,
     exercises: entry.exercises.map((e) => ({ name: EXERCISE[e.id]?.name || e.id, muscle: e.muscle, unit: e.unit, sets: e.sets }))
   };
   const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
