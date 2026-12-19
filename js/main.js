@@ -3,7 +3,7 @@
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
 import { generate, healthMode, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, targetSets, hasGear, BLOCK_WEEKS } from './engine.js';
 import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg, fatigue } from './progress.js';
-import { EXERCISE, EXERCISES, sidesOf } from './exercises.js';
+import { EXERCISE, EXERCISES, UNILATERAL, sidesOf } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
 import { coachTips, tipOfDay, recommendedDays, frequencyAdvice } from './coach.js';
@@ -934,8 +934,8 @@ function liveWork(L) {
         <span class="small muted">fourchette ${range}</span>
       </div>
       ${loaded ? stepper('kg', 'load-step', perDumbbell(ex) ? 'kg par haltère' : 'kg', set.kg.replace('.', ','), `Diminuer la charge de ${fmtKg(item.plan.step)} kg`, `Augmenter la charge de ${fmtKg(item.plan.step)} kg`) : ''}
-      ${stepper('reps', 'reps-step', sec ? 'secondes' : 'répétitions', set.reps, sec ? '5 secondes de moins' : 'Une répétition de moins', sec ? '5 secondes de plus' : 'Une répétition de plus')}
-      <span class="small muted" style="text-align:center">Garde ${item.rir ?? L.rir} rép. en réserve</span>
+      ${stepper('reps', 'reps-step', sec ? 'secondes' : sides ? `répétitions par ${UNILATERAL[item.id]}` : 'répétitions', set.reps, sec ? '5 secondes de moins' : 'Une répétition de moins', sec ? '5 secondes de plus' : 'Une répétition de plus')}
+      <span class="small muted" style="text-align:center">Garde ${item.rir ?? L.rir} rép. en réserve${sides ? ` · les mêmes reps de chaque côté` : ''}</span>
       ${!started && item.plan.warmup.length && state.settings.warmup !== false ? `<span class="small" style="text-align:center"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
     </div>` : `<div class="notice ok"><span><b>Toutes les séries sont faites.</b></span></div>`}
     ${set && !started ? `<details class="card flat" style="gap:0">${restBlock}</details>` : ''}
@@ -1178,7 +1178,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.22.1</b>
+      <b>PushPull · version 1.22.2</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
