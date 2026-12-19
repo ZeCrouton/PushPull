@@ -994,7 +994,7 @@ function liveRest(L) {
     ${upcoming.length ? `
     <details class="card flat" style="gap:8px">
       <summary style="cursor:pointer;font-weight:600">Voir les exercices suivants</summary>
-      <div class="list">${upcoming.map(({ it, n }) => `<div class="row"><span class="lbl">${n}. ${exLink(it.id)}${it === nextItem ? ' <span class="badge accent">ensuite</span>' : ''}</span><span class="val">${it.log.filter((x) => !x.done).length} × ${it.min === it.max ? it.min : `${it.min}–${it.max}`}${it.unit === 'sec' ? ' s' : ''}</span></div>`).join('')}</div>
+      <div class="list">${upcoming.map(({ it, n }) => `<div class="row"><span class="lbl">${n}. ${exLink(it.id)}${it === nextItem ? ' <span class="badge accent">ensuite</span>' : ''}${it === L.items[L.items.length - 1] ? ' <span class="badge">dernier exo</span>' : ''}</span><span class="val">${it.log.filter((x) => !x.done).length} × ${it.min === it.max ? it.min : `${it.min}–${it.max}`}${it.unit === 'sec' ? ' s' : ''}</span></div>`).join('')}<div class="row"><span class="lbl"><b>Fin de la séance</b></span><span class="val">C’est fini !</span></div></div>
     </details>` : ''}
     ${doneItems.length ? `
     <details class="card flat" style="gap:8px">
@@ -1178,7 +1178,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.22.0</b>
+      <b>PushPull · version 1.22.1</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
