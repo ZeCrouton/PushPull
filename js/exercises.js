@@ -385,3 +385,14 @@ for (const e of EXERCISES) {
 }
 
 export const EXERCISE = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
+
+// Exercices faits d'un côté puis de l'autre (mêmes répétitions de chaque côté) : le membre à nommer.
+export const UNILATERAL = {
+  rowing_haltere: 'bras', rowing_kb: 'bras', kickback: 'bras', elev_lat_poulie: 'bras', landmine_press: 'bras',
+  pap_curl: 'bras', pap_flanc: 'bras', ext_curl: 'bras', pince_serrage: 'main',
+  fentes: 'jambe', fentes_bulgares: 'jambe', step_up: 'jambe', disque_fente: 'jambe', kick_poulie: 'jambe',
+  mollets_halt: 'jambe', pap_leg_curl: 'jambe', lest_kickback: 'jambe', lest_abduction: 'jambe'
+};
+const SIDES = { bras: ['Bras droit', 'Bras gauche'], jambe: ['Jambe droite', 'Jambe gauche'], main: ['Main droite', 'Main gauche'] };
+// Libellés des deux côtés d'un exercice (ou null s'il se fait des deux côtés à la fois).
+export const sidesOf = (id) => SIDES[UNILATERAL[id]] || null;

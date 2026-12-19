@@ -3,7 +3,7 @@
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
 import { generate, healthMode, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, targetSets, hasGear, BLOCK_WEEKS } from './engine.js';
 import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg, fatigue } from './progress.js';
-import { EXERCISE, EXERCISES } from './exercises.js';
+import { EXERCISE, EXERCISES, sidesOf } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
 import { coachTips, tipOfDay, recommendedDays, frequencyAdvice } from './coach.js';
@@ -541,6 +541,7 @@ function viewSession(id) {
               <span class="badge accent">${esc(MUSCLE[e.muscle].label)}</span>
               ${ex.s.slice(0, 2).map((m) => `<span class="badge">${esc(MUSCLE[m].label)}</span>`).join('')}
             </div>
+            ${sidesOf(e.id) ? `<span class="small"><b>Un côté après l’autre :</b> à chaque série, fais tes répétitions ${sidesOf(e.id)[0].toLowerCase()}, puis le même nombre ${sidesOf(e.id)[1].toLowerCase()}.</span>` : ''}
             ${e.ss ? `<span class="small"><b>Superset ${lb.tag}A + ${lb.tag}B</b> · ${e.sets} tours : ${lb.first ? `fais ${lb.tag}A, puis enchaîne tout de suite ${lb.tag}B (${esc(partnerName(s.exercises, e))}), sans repos.` : `à faire juste après ${lb.tag}A, sans repos entre les deux.`} Repos seulement après ${lb.tag}B, puis on recommence.</span>` : ''}
           </div>
         </div>
@@ -865,6 +866,8 @@ function liveWork(L) {
   const isFirstOfPair = item.ss && grp[0] === L.idx;
   const lastOfAll = item.ss && Math.max(...grp) === L.items.length - 1 && grp.every((k) => (k === L.idx ? item.log.filter((x) => !x.done).length <= 1 : !pendingSets(L.items[k])));
   const ssTour = item.ss && set ? j + 1 : 0;
+  const sides = set ? sidesOf(item.id) : null;
+  const half = item.half ? 1 : 0;
   const tip = (item.previous.length ? `La dernière fois : ${formatSets(item.previous, loaded, item.unit)}. ` : '') + item.plan.text;
 
   const stepper = (key, act, label, value, less, more) => `
@@ -894,7 +897,9 @@ function liveWork(L) {
         </div>
       </div>`;
 
-  const main = set
+  const main = sides && half === 0
+    ? `<button class="btn btn-set" data-act="live-side">${icon.next(20)} ${sides[0]} fait → ${sides[1].toLowerCase()}</button>`
+    : set
     ? `<button class="btn btn-set" data-act="live-check" data-j="${j}">${icon.check(20)} ${item.ss && partner && !lastOfAll ? (chainNext >= 0 ? `Série faite → enchaîne ${isFirstOfPair ? 'B' : 'A'}` : `Série faite → repos ${restLabel(item.rest)}`) : T('setDone')}</button>`
     : isLast
       ? `<button class="btn btn-set" data-act="live-finish">${T('finish')}</button>`
@@ -903,6 +908,8 @@ function liveWork(L) {
   return `
   <main class="screen live">
     ${liveTopbar(L)}
+    ${sides ? `<div role="status" style="background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--head);text-transform:uppercase;letter-spacing:.08em"><b style="font-size:1.375rem">${sides[half]}</b><span style="font-size:1rem;font-weight:700">Côté ${half + 1} / 2</span></div>
+    <span class="small" style="margin-top:-6px">${half === 0 ? `Fais tes répétitions <b>${sides[0].toLowerCase()}</b>, puis passe au <b>${sides[1].toLowerCase()}</b> pour le même nombre.` : `Même nombre de répétitions, cette fois <b>${sides[1].toLowerCase()}</b>.`}</span>` : ''}
     ${item.ss && partner && set ? `<div role="status" style="background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--head);text-transform:uppercase;letter-spacing:.08em"><b style="font-size:1.375rem">⚡ Superset</b><span style="font-size:1rem;font-weight:700">Tour ${ssTour} / ${item.log.length}</span></div>` : ''}
     <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
       <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
@@ -977,6 +984,7 @@ function liveRest(L) {
     <div class="card flat" style="gap:4px;text-align:center">
       <span class="small muted">Ensuite · ${nextItem.ss ? 'superset, tour' : T('set').toLowerCase()} ${j + 1} sur ${nextItem.log.length}</span>
       <b style="font-size:1rem">${exLink(nextItem.id)}</b>
+      ${sidesOf(nextItem.id) ? `<span class="small">${sidesOf(nextItem.id)[0]}, puis ${sidesOf(nextItem.id)[1].toLowerCase()}</span>` : ''}
       <b style="font-family:var(--head);font-size:1.75rem">${esc(setLabel(nextItem, nextItem.log[j]))}</b>
     </div>` : ''}
     ${last >= 0 ? `
@@ -1170,7 +1178,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.21.1</b>
+      <b>PushPull · version 1.22.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -2019,6 +2027,7 @@ const actions = {
     if (set.done) { set.done = false; persist(); render(); return; }
     if (!set.reps) set.reps = String(item.plan.reps);
     set.done = true;
+    item.half = 0;
     // La charge de la série suivante reprend celle-ci si elle est vide.
     const nextSet = item.log[j + 1];
     if (nextSet && !nextSet.kg && set.kg) nextSet.kg = set.kg;
@@ -2075,6 +2084,13 @@ const actions = {
     item.plan = { ...item.plan, kg: next, edited: true, warmup: warmupFor(item, next) };
     persist();
     render();
+  },
+  'live-side': () => {
+    const item = state.live.items[state.live.idx];
+    item.half = 1;
+    persist();
+    render();
+    window.scrollTo(0, 0);
   },
   'live-add-set': () => {
     const item = state.live.items[state.live.idx];
