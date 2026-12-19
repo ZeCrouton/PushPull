@@ -903,9 +903,10 @@ function liveWork(L) {
   return `
   <main class="screen live">
     ${liveTopbar(L)}
+    ${item.ss && partner && set ? `<div role="status" style="background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--head);text-transform:uppercase;letter-spacing:.08em"><b style="font-size:1.375rem">⚡ Superset</b><span style="font-size:1rem;font-weight:700">Tour ${ssTour} / ${item.log.length}</span></div>` : ''}
     <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
       <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
-        <p class="kicker">${esc(L.name)} · ${item.ss && ssTour ? `Superset · tour ${ssTour} sur ${item.log.length}` : `${T('unit')} ${L.idx + 1} / ${L.items.length}`}</p>
+        <p class="kicker">${esc(L.name)} · ${T('unit')} ${L.idx + 1} / ${L.items.length}</p>
         <h1 class="title" style="font-size:1.625rem">${exLink(item.id)}</h1>
       </div>
       ${EXERCISE[item.id] ? `<button type="button" class="ex-thumb" data-act="ex-preview" data-id="${item.id}" aria-label="Agrandir le mouvement : ${esc(ex.name)}">${exDemo(item.id)}</button>` : ''}
@@ -1169,7 +1170,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.21.0</b>
+      <b>PushPull · version 1.21.1</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
