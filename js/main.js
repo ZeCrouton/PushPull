@@ -520,25 +520,33 @@ function viewSession(id) {
     </div>`}
     ${finisher() ? `<div class="card flat" style="gap:6px"><b>Finisher (facultatif) · 8 min</b><span class="small muted">${esc(finisher())}</span></div>` : ''}
     ${state.profile.objectif === 'sante' ? `<div class="card flat" style="gap:6px"><b>Mobilité et équilibre · 5 min, en fin de séance</b><span class="small muted">10 cercles de hanches de chaque côté, 10 rotations du haut du dos à quatre pattes de chaque côté, 10 flexions de cheville genou vers le mur de chaque côté, puis 30 s en équilibre sur un pied de chaque côté, près d’un appui. Sans douleur, en respirant calmement.</span></div>` : ''}
-    ${s.exercises.map((e, i) => {
+    ${(() => {
+      const labels = []; const seen = {}; let n = 0;
+      s.exercises.forEach((e) => {
+        if (!e.ss) labels.push({ num: String(++n) });
+        else if (!seen[e.ss]) { seen[e.ss] = ++n; labels.push({ num: `${n}A`, first: true, tag: n }); }
+        else labels.push({ num: `${seen[e.ss]}B`, tag: seen[e.ss] });
+      });
+      return s.exercises.map((e, i) => {
       const ex = EXERCISE[e.id];
+      const lb = labels[i];
       const plan = prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload });
       return `
-      <article class="ex">
+      <article class="ex"${e.ss ? ' style="border-left:3px solid var(--accent)"' : ''}>
         <div class="ex-head">
-          <span class="ex-num">${i + 1}</span>
+          <span class="ex-num">${lb.num}</span>
           <div style="flex:1;display:flex;flex-direction:column;gap:6px">
             <span class="ex-name">${exLink(e.id)}</span>
             <div class="ex-meta">
               <span class="badge accent">${esc(MUSCLE[e.muscle].label)}</span>
               ${ex.s.slice(0, 2).map((m) => `<span class="badge">${esc(MUSCLE[m].label)}</span>`).join('')}
             </div>
-            ${e.ss ? `<span class="small"><b>Superset</b> avec ${esc(partnerName(s.exercises, e))} : enchaîne les deux, puis repose-toi.</span>` : ''}
+            ${e.ss ? `<span class="small"><b>Superset ${lb.tag}A + ${lb.tag}B</b> · ${e.sets} tours : ${lb.first ? `fais ${lb.tag}A, puis enchaîne tout de suite ${lb.tag}B (${esc(partnerName(s.exercises, e))}), sans repos.` : `à faire juste après ${lb.tag}A, sans repos entre les deux.`} Repos seulement après ${lb.tag}B, puis on recommence.</span>` : ''}
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
           <span class="presc">${esc(planLine(e, plan))}</span>
-          <span class="small muted">${e.ss ? 'repos après le superset' : 'repos'} ${e.rest >= 120 ? `${Math.floor(e.rest / 60)} min${e.rest % 60 ? ` ${e.rest % 60}` : ''}` : `${e.rest} s`}</span>
+          <span class="small muted">${e.ss ? (lb.first ? 'pas de repos, enchaîne' : 'repos après chaque tour,') : 'repos'} ${e.ss && lb.first ? '' : e.rest >= 120 ? `${Math.floor(e.rest / 60)} min${e.rest % 60 ? ` ${e.rest % 60}` : ''}` : `${e.rest} s`}</span>
         </div>
         ${plan.warmup.length && state.settings.warmup !== false ? `<span class="small"><b>Échauffement avant tes ${e.sets} séries :</b> ${plan.warmup.map((w) => `${fmtKg(w.kg)} kg × ${w.reps}`).join(', ')}</span>` : ''}
         ${new Set(s.exercises.map((x) => x.rir ?? s.rir)).size > 1 ? `<span class="small">Garde <b>${e.rir ?? s.rir}</b> rép. en réserve</span>` : ''}
@@ -546,7 +554,8 @@ function viewSession(id) {
         <ul class="cues">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
         <button class="btn sm soft" style="align-self:flex-start" data-act="swap-open" data-s="${id}" data-i="${i}">${icon.swap(16)} Remplacer</button>
       </article>`;
-    }).join('')}
+      }).join('');
+    })()}
     <div class="footer">
       ${doneToday ? `<div class="notice ok" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px"><span><b>Séance validée aujourd’hui.</b> Bravo !</span><button class="btn sm soft" data-act="undo-ask" data-idx="${state.log.findIndex((l) => l.date === todayISO() && l.session === id)}">Supprimer la séance</button></div>` : ''}
       <button class="btn" data-act="live-start" data-s="${id}">${icon.play(18)} ${state.live?.sessionId === id ? 'Reprendre la séance' : styleId() === 'original' ? 'Démarrer la séance guidée' : T('start')}</button>
@@ -849,6 +858,13 @@ function liveWork(L) {
   const sec = item.unit === 'sec';
   const range = `${item.min === item.max ? item.min : `${item.min}–${item.max}`}${sec ? ' s' : ''}`;
   const started = item.log.some((x) => x.done);
+  // Superset : exercice enchaîné sans repos avec son partenaire, un repos après chaque tour.
+  const grp = item.ss ? groupOf(L, L.idx) : [];
+  const partner = item.ss ? L.items[grp.find((k) => k !== L.idx)] : null;
+  const chainNext = item.ss ? nextInRound(L, L.idx) : -1;
+  const isFirstOfPair = item.ss && grp[0] === L.idx;
+  const lastOfAll = item.ss && Math.max(...grp) === L.items.length - 1 && grp.every((k) => (k === L.idx ? item.log.filter((x) => !x.done).length <= 1 : !pendingSets(L.items[k])));
+  const ssTour = item.ss && set ? j + 1 : 0;
   const tip = (item.previous.length ? `La dernière fois : ${formatSets(item.previous, loaded, item.unit)}. ` : '') + item.plan.text;
 
   const stepper = (key, act, label, value, less, more) => `
@@ -879,7 +895,7 @@ function liveWork(L) {
       </div>`;
 
   const main = set
-    ? `<button class="btn btn-set" data-act="live-check" data-j="${j}">${icon.check(20)} ${T('setDone')}</button>`
+    ? `<button class="btn btn-set" data-act="live-check" data-j="${j}">${icon.check(20)} ${item.ss && partner && !lastOfAll ? (chainNext >= 0 ? `Série faite → enchaîne ${isFirstOfPair ? 'B' : 'A'}` : `Série faite → repos ${restLabel(item.rest)}`) : T('setDone')}</button>`
     : isLast
       ? `<button class="btn btn-set" data-act="live-finish">${T('finish')}</button>`
       : `<button class="btn btn-set" data-act="live-next">${T('nextEx')} ${icon.next(20)}</button>`;
@@ -889,12 +905,20 @@ function liveWork(L) {
     ${liveTopbar(L)}
     <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
       <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
-        <p class="kicker">${esc(L.name)} · ${T('unit')} ${L.idx + 1} / ${L.items.length}</p>
-        ${item.ss ? `<span class="badge accent" style="align-self:flex-start">Superset avec ${esc(partnerName(L.items, item))}</span>` : ''}
+        <p class="kicker">${esc(L.name)} · ${item.ss && ssTour ? `Superset · tour ${ssTour} sur ${item.log.length}` : `${T('unit')} ${L.idx + 1} / ${L.items.length}`}</p>
         <h1 class="title" style="font-size:1.625rem">${exLink(item.id)}</h1>
       </div>
       ${EXERCISE[item.id] ? `<button type="button" class="ex-thumb" data-act="ex-preview" data-id="${item.id}" aria-label="Agrandir le mouvement : ${esc(ex.name)}">${exDemo(item.id)}</button>` : ''}
     </div>
+    ${item.ss && partner && set ? `
+    <div class="card flat" style="gap:8px;border-color:var(--accent)">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="badge ${isFirstOfPair ? 'accent' : ''}">A · ${esc(EXERCISE[(isFirstOfPair ? item : partner).id].name)}</span>
+        <span aria-hidden="true">→</span>
+        <span class="badge ${isFirstOfPair ? '' : 'accent'}">B · ${esc(EXERCISE[(isFirstOfPair ? partner : item).id].name)}</span>
+      </div>
+      <span class="small"><b>${isFirstOfPair ? 'Tu es sur A.' : 'Tu es sur B, enchaîné juste après A.'}</b> ${chainNext >= 0 ? `Quand ta série est faite, enchaîne tout de suite ${isFirstOfPair ? 'B' : 'A'}, <b>sans repos</b>.` : lastOfAll ? 'Dernière série de ce superset.' : isFirstOfPair ? `Série seule (ton partenaire a fini) : après, <b>repose-toi ${restLabel(item.rest)}</b>.` : `Après cette série, <b>repose-toi ${restLabel(item.rest)}</b>, puis tour suivant (retour sur A).`}</span>
+    </div>` : ''}
     ${set ? `
     <div class="card flat set-card">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
@@ -950,7 +974,7 @@ function liveRest(L) {
     </div>
     ${nextItem && j >= 0 ? `
     <div class="card flat" style="gap:4px;text-align:center">
-      <span class="small muted">Ensuite · ${T('set').toLowerCase()} ${j + 1} sur ${nextItem.log.length}</span>
+      <span class="small muted">Ensuite · ${nextItem.ss ? 'superset, tour' : T('set').toLowerCase()} ${j + 1} sur ${nextItem.log.length}</span>
       <b style="font-size:1rem">${exLink(nextItem.id)}</b>
       <b style="font-family:var(--head);font-size:1.75rem">${esc(setLabel(nextItem, nextItem.log[j]))}</b>
     </div>` : ''}
@@ -1145,7 +1169,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.20.1</b>
+      <b>PushPull · version 1.21.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -2033,7 +2057,7 @@ const actions = {
     if (L.rest) window.scrollTo(0, 0);
     const hits = T('hits');
     const hit = hits.length ? hits[Math.floor(Math.random() * hits.length)] + ' ' : '';
-    if (chain >= 0) toast(`Enchaîne : ${EXERCISE[L.items[chain].id].name}${adjust ? ` · ${adjust}` : ''}`);
+    if (chain >= 0) toast(`Sans repos : enchaîne ${EXERCISE[L.items[chain].id].name}${adjust ? ` · ${adjust}` : ''}`);
     else if (adjust) toast(hit + adjust);
     else if (item.log.every((x) => x.done) && !finished) toast(hit + (styleId() === 'original' ? 'Exercice terminé. Suivant quand tu es prêt.' : `${T('unit')[0].toUpperCase() + T('unit').slice(1)} terminé${T('unit') === 'scène' ? 'e' : ''} !`));
     else if (hit) toast(hit.trim());
