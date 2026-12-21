@@ -2,7 +2,7 @@
 
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
 import { generate, healthMode, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, targetSets, hasGear, BLOCK_WEEKS } from './engine.js';
-import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg, fatigue } from './progress.js';
+import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, oneDumbbell, dbNote, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg, fatigue } from './progress.js';
 import { EXERCISE, EXERCISES, UNILATERAL, sidesOf } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
@@ -520,6 +520,7 @@ function viewSession(id) {
     </div>`}
     ${finisher() ? `<div class="card flat" style="gap:6px"><b>Finisher (facultatif) · 8 min</b><span class="small muted">${esc(finisher())}</span></div>` : ''}
     ${state.profile.objectif === 'sante' ? `<div class="card flat" style="gap:6px"><b>Mobilité et équilibre · 5 min, en fin de séance</b><span class="small muted">10 cercles de hanches de chaque côté, 10 rotations du haut du dos à quatre pattes de chaque côté, 10 flexions de cheville genou vers le mur de chaque côté, puis 30 s en équilibre sur un pied de chaque côté, près d’un appui. Sans douleur, en respirant calmement.</span></div>` : ''}
+    ${s.exercises.some((e) => e.ss) ? `<div class="ss-notice" role="note"><b>⚡ ${new Set(s.exercises.filter((e) => e.ss).map((e) => e.ss)).size > 1 ? `${new Set(s.exercises.filter((e) => e.ss).map((e) => e.ss)).size} supersets` : '1 superset'} dans cette séance</b><span>Deux exercices enchaînés sans repos, repérés par le bandeau rouge rayé.</span></div>` : ''}
     ${(() => {
       const labels = []; const seen = {}; let n = 0;
       s.exercises.forEach((e) => {
@@ -531,8 +532,8 @@ function viewSession(id) {
       const ex = EXERCISE[e.id];
       const lb = labels[i];
       const plan = prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload });
-      return `
-      <article class="ex"${e.ss ? ' style="border-left:3px solid var(--accent)"' : ''}>
+      return `${e.ss && lb.first ? `<div class="ss-banner mini" role="note"><div class="ss-top"><span class="ss-bolt" aria-hidden="true">⚡</span><b class="ss-title">Superset ${lb.tag}</b><span class="ss-tour">${e.sets} tours</span></div><div class="ss-msg"><b>${lb.tag}A</b> ${esc(EXERCISE[e.id].name)} <b>→ sans repos →</b> <b>${lb.tag}B</b> ${esc(partnerName(s.exercises, e))}</div></div>` : ''}
+      <article class="ex${e.ss ? ' ss-ex' : ''}">
         <div class="ex-head">
           <span class="ex-num">${lb.num}</span>
           <div style="flex:1;display:flex;flex-direction:column;gap:6px">
@@ -549,7 +550,7 @@ function viewSession(id) {
           <span class="presc">${esc(planLine(e, plan))}</span>
           <span class="small muted">${e.ss ? (lb.first ? 'pas de repos, enchaîne' : 'repos après chaque tour,') : 'repos'} ${e.ss && lb.first ? '' : e.rest >= 120 ? `${Math.floor(e.rest / 60)} min${e.rest % 60 ? ` ${e.rest % 60}` : ''}` : `${e.rest} s`}</span>
         </div>
-        ${plan.warmup.length && state.settings.warmup !== false ? `<span class="small"><b>Échauffement avant tes ${e.sets} séries :</b> ${plan.warmup.map((w) => `${fmtKg(w.kg)} kg × ${w.reps}`).join(', ')}</span>` : ''}
+        ${plan.warmup.length && state.settings.warmup !== false ? `<span class="small"><b>Échauffement avant tes ${e.sets} séries :</b> ${warmupText(plan.warmup, ex)}</span>` : ''}
         ${new Set(s.exercises.map((x) => x.rir ?? s.rir)).size > 1 ? `<span class="small">Garde <b>${e.rir ?? s.rir}</b> rép. en réserve</span>` : ''}
         <span class="small muted">${esc(plan.text)}</span>
         <ul class="cues">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
@@ -693,7 +694,7 @@ function viewProgress() {
       <p class="small muted" data-readout aria-live="polite">${pts.length > 1 ? 'Touche un point pour voir sa valeur. Un cercle marque un record, le pointillé la tendance.' : 'Fais cet exercice encore une fois pour voir ta courbe.'}</p>
       ${loaded ? '<p class="small muted">Le max théorique est le poids que tu pourrais sans doute soulever une seule fois. L’app le calcule à partir de tes séries : tu ne l’as pas soulevé et tu n’as pas à l’essayer. Il sert à voir si tu progresses.</p>' : ''}
       <details><summary class="small muted" style="cursor:pointer">Voir les valeurs</summary>
-        <div class="list" style="margin-top:8px">${entriesFor(state.log, selected).slice().reverse().map((e) => `<div class="row"><span class="lbl small">${esc(new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span><span class="val small">${esc(formatSets(e.sets, loaded, unit))}</span></div>`).join('')}</div>
+        <div class="list" style="margin-top:8px">${entriesFor(state.log, selected).slice().reverse().map((e) => `<div class="row"><span class="lbl small">${esc(new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span><span class="val small">${esc(formatSets(e.sets, loaded, unit, EXERCISE[selected]))}</span></div>`).join('')}</div>
       </details>
     </div>`;
   }
@@ -714,7 +715,7 @@ function viewProgress() {
   // Objectifs perso
   const goals = state.goals || [];
   const gProg = goals.map((g) => goalProgress(state.log, g));
-  const gNames = goals.map((g) => EXERCISE[g.exId]?.name || 'Exercice');
+  const gNames = goals.map((g) => (EXERCISE[g.exId]?.name || 'Exercice') + (EXERCISE[g.exId] && perDumbbell(EXERCISE[g.exId]) ? ' (kg par haltère)' : ''));
 
   const vol = volumeStats(state.log, now);
   const recent = recentRecords(state.log, 30, now);
@@ -748,7 +749,7 @@ function viewProgress() {
       return `
       <div class="peek-line"><button class="row" data-act="chart-pick" data-id="${r.id}">
         <span class="lbl">${esc(r.name)}<br><span class="small muted">${esc(new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}${r.loaded ? ` · max théorique : ${fmtKg(Math.round(r.score * 10) / 10)} kg` : ''}${pr && pr.gain > 0 ? ` · +${r.loaded ? fmtKg(Math.round(pr.gain * 10) / 10) + ' kg' : Math.round(pr.gain)} depuis le début` : ''}</span></span>
-        <span class="val">${r.loaded ? `${fmtKg(r.top.kg)} kg × ${r.top.reps}` : `${Math.round(r.score)}${r.unit === 'sec' ? ' s' : ' rép.'}`}</span>
+        <span class="val">${r.loaded ? `${fmtKg(r.top.kg)} kg${EXERCISE[r.id] && perDumbbell(EXERCISE[r.id]) ? ' par haltère' : ''} × ${r.top.reps}` : `${Math.round(r.score)}${r.unit === 'sec' ? ' s' : ' rép.'}`}</span>
       </button>${EXERCISE[r.id] ? exPeek(r.id) : ''}</div>`; }).join('')}</div>` : ''}
     ${state.log.length ? `<button class="btn soft" data-act="share-card">${icon.upload(18)} Partager mon bilan du mois</button>` : ''}
     <p class="group-title">Historique</p>
@@ -810,13 +811,13 @@ function replaceLiveItem(i, newId, from) {
   L.rest = null;
 }
 
-const warmupText = (w) => w.map((x) => `${fmtKg(x.kg)} kg × ${x.reps}`).join(', ');
+const warmupText = (w, ex) => w.map((x) => `${fmtKg(x.kg)} kg × ${x.reps}`).join(', ') + (ex && perDumbbell(ex) ? ' (par haltère)' : '');
 
 // Consigne lisible : « 3 × 8 rép. à 24 kg par haltère ».
 function planLine(item, plan) {
   const ex = EXERCISE[item.id];
   const what = `${item.sets} × ${plan.reps}${item.unit === 'sec' ? ' s' : ' rép.'}`;
-  return plan.kg !== '' ? `${what} à ${fmtKg(plan.kg)} kg${perDumbbell(ex) ? ' par haltère' : ''}` : what;
+  return plan.kg !== '' ? `${what} à ${fmtKg(plan.kg)} kg${perDumbbell(ex) ? ' par haltère' : oneDumbbell(ex) ? ' (un seul haltère)' : ''}` : what;
 }
 
 const restLeft = () => (state.live?.rest ? Math.max(0, Math.ceil((state.live.rest.endsAt - Date.now()) / 1000)) : 0);
@@ -846,7 +847,7 @@ const liveTopbar = (L) => `
 // « 37,5 kg × 8 » ou « 30 s ».
 function setLabel(item, set) {
   const n = item.unit === 'sec' ? `${set.reps || '—'} s` : `${set.reps || '—'} rép.`;
-  return hasLoad(EXERCISE[item.id]) && set.kg ? `${fmtKg(Number(set.kg))} kg × ${set.reps || '—'}` : n;
+  return hasLoad(EXERCISE[item.id]) && set.kg ? `${fmtKg(Number(set.kg))} kg${perDumbbell(EXERCISE[item.id]) ? ' par haltère' : ''} × ${set.reps || '—'}` : n;
 }
 
 function liveWork(L) {
@@ -868,7 +869,7 @@ function liveWork(L) {
   const ssTour = item.ss && set ? j + 1 : 0;
   const sides = set ? sidesOf(item.id) : null;
   const half = item.half ? 1 : 0;
-  const tip = (item.previous.length ? `La dernière fois : ${formatSets(item.previous, loaded, item.unit)}. ` : '') + item.plan.text;
+  const tip = (item.previous.length ? `La dernière fois : ${formatSets(item.previous, loaded, item.unit, ex)}. ` : '') + item.plan.text;
 
   const ssMsg = () => (chainNext >= 0
     ? `Série faite → enchaîne <b>${isFirstOfPair ? 'B' : 'A'}</b> tout de suite, <b>sans repos</b>.`
@@ -930,10 +931,11 @@ function liveWork(L) {
         <b style="font-family:var(--head);font-size:1.25rem">${T('set')} ${j + 1} sur ${item.log.length}</b>
         <span class="small muted">fourchette ${range}</span>
       </div>
-      ${loaded ? stepper('kg', 'load-step', perDumbbell(ex) ? 'kg par haltère' : 'kg', set.kg.replace('.', ','), `Diminuer la charge de ${fmtKg(item.plan.step)} kg`, `Augmenter la charge de ${fmtKg(item.plan.step)} kg`) : ''}
+      ${loaded ? stepper('kg', 'load-step', perDumbbell(ex) ? 'kg PAR HALTÈRE' : oneDumbbell(ex) ? 'kg (un seul haltère)' : 'kg', set.kg.replace('.', ','), `Diminuer la charge de ${fmtKg(item.plan.step)} kg`, `Augmenter la charge de ${fmtKg(item.plan.step)} kg`) : ''}
       ${stepper('reps', 'reps-step', sec ? 'secondes' : sides ? `répétitions par ${UNILATERAL[item.id]}` : 'répétitions', set.reps, sec ? '5 secondes de moins' : 'Une répétition de moins', sec ? '5 secondes de plus' : 'Une répétition de plus')}
+      ${loaded && perDumbbell(ex) ? `<span class="db-total" data-db-total>${set.kg ? `2 haltères de ${esc(String(set.kg).replace('.', ','))} kg = ${fmtKg(Number(set.kg) * 2)} kg au total` : '2 haltères : indique le poids d’UN haltère'}</span>` : ''}
       <span class="small muted" style="text-align:center">Garde ${item.rir ?? L.rir} rép. en réserve${sides ? ` · les mêmes reps de chaque côté` : ''}</span>
-      ${!started && item.plan.warmup.length && state.settings.warmup !== false ? `<span class="small" style="text-align:center"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup)}</span></span>` : ''}
+      ${!started && item.plan.warmup.length && state.settings.warmup !== false ? `<span class="small" style="text-align:center"><b>Échauffement avant :</b> <span data-warmup>${warmupText(item.plan.warmup, ex)}</span></span>` : ''}
     </div>` : `<div class="notice ok"><span><b>Toutes les séries sont faites.</b></span></div>`}
     ${set && !started ? `<details class="card flat" style="gap:0">${restBlock}</details>` : ''}
     ${set && !started ? `${coach(tip, item.plan.up ? 'wow' : 'smile')}<p class="small muted hide-bd">${esc(tip)}</p>` : ''}
@@ -1107,7 +1109,7 @@ function viewSummary() {
       <span class="small muted">${entry.feel === 'facile' ? 'Noté : la prochaine fois, on vise plus de répétitions.' : entry.feel === 'dur' ? 'Noté : la prochaine fois, on garde les mêmes charges avant de monter.' : entry.feel === 'ok' ? 'Noté : on continue comme ça.' : 'Ta réponse ajuste ta prochaine séance.'}</span>
     </div>
     <p class="group-title">Détail</p>
-    <div class="list">${entry.exercises.map((e) => `<div class="row"><span class="lbl">${exLink(e.id)}</span><span class="val">${esc(formatSets(e.sets, hasLoad(EXERCISE[e.id]), e.unit))}</span></div>`).join('')}</div>
+    <div class="list">${entry.exercises.map((e) => `<div class="row"><span class="lbl">${exLink(e.id)}</span><span class="val">${esc(formatSets(e.sets, hasLoad(EXERCISE[e.id]), e.unit, EXERCISE[e.id]))}</span></div>`).join('')}</div>
     <div class="grow"></div>
     <div class="footer">
       ${state.settings.coachSync ? `<a class="btn" href="${coachLink(entry)}">Envoyer à NVZ coach</a>` : ''}
@@ -1196,6 +1198,10 @@ function viewSettings() {
       ${custom ? '<span class="small muted">Couleur personnalisée active.</span>' : ''}
       <button class="btn" tabindex="-1" aria-hidden="true" style="pointer-events:none">Aperçu du bouton</button>
     </div>
+    <p class="group-title">Programme</p>
+    <div class="list">
+      <button class="row" data-act="variete-toggle" aria-pressed="${state.profile.variete === true}"><span class="lbl">Varier mes exercices<br><span class="small muted">Les exercices d’un même muscle changent d’une séance à l’autre (le programme est refait).</span></span><span class="switch" aria-hidden="true"></span></button>
+    </div>
     <p class="group-title">Séance guidée</p>
     <div class="list">
       <button class="row" data-act="setting-toggle" data-key="sound" aria-pressed="${state.settings.sound !== false}"><span class="lbl">Bip en fin de repos</span><span class="switch" aria-hidden="true"></span></button>
@@ -1213,7 +1219,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.23.2</b>
+      <b>PushPull · version 1.24.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -2040,6 +2046,7 @@ const actions = {
     render();
     toast('Exercice rétabli');
   },
+  'variete-toggle': () => { state.profile.variete = state.profile.variete !== true; regenerate(); render(); toast(state.profile.variete ? 'Exercices variés d’une séance à l’autre' : 'Mêmes exercices d’une séance à l’autre'); },
   'pref-reset-all': () => { state.profile.remplacements = {}; regenerate(); ui.sheet = null; render(); toast('Exercices d’origine rétablis'); },
   'live-start': (el) => {
     const id = el.dataset.s;
@@ -2075,10 +2082,10 @@ const actions = {
       if (done >= target + 3) {
         const next = stepLoad(ex, kg, 1, item.plan.step);
         rest.forEach((x) => { x.kg = String(next); });
-        adjust = `Trop facile : ${fmtKg(next)} kg pour la suite`;
+        adjust = `Trop facile : ${fmtKg(next)} kg${perDumbbell(ex) ? ' par haltère' : ''} pour la suite`;
       } else if (done <= target - 3) {
         const next = stepLoad(ex, kg, -1, item.plan.step);
-        if (next < kg) { rest.forEach((x) => { x.kg = String(next); }); adjust = `Un peu lourd : ${fmtKg(next)} kg pour la suite`; }
+        if (next < kg) { rest.forEach((x) => { x.kg = String(next); }); adjust = `Un peu lourd : ${fmtKg(next)} kg${perDumbbell(ex) ? ' par haltère' : ''} pour la suite`; }
       }
     }
     const grp = groupOf(L, L.idx);
@@ -2602,8 +2609,10 @@ document.addEventListener('input', (e) => {
       });
       if (set.kg && item.log.findIndex((x) => !x.done) === j) {
         item.plan = { ...item.plan, kg: Number(set.kg), edited: true, warmup: warmupFor(item, Number(set.kg)) };
+        const dbt = app.querySelector('[data-db-total]');
+        if (dbt) dbt.textContent = `2 haltères de ${fmtKg(Number(set.kg))} kg = ${fmtKg(Number(set.kg) * 2)} kg au total`;
         const wu = app.querySelector('[data-warmup]');
-        if (wu) wu.textContent = warmupText(item.plan.warmup);
+        if (wu) wu.textContent = warmupText(item.plan.warmup, EXERCISE[item.id]);
         const line = app.querySelector('[data-plan-line]');
         const kgEl = app.querySelector('[data-plan-kg]');
         if (line) line.textContent = planLine(item, item.plan);

@@ -83,7 +83,13 @@ export function estimate1RM(ex, profile) {
 }
 
 const gearOf = (ex) => ex.eq.flatMap((r) => r.split('|'));
-export const perDumbbell = (ex) => gearOf(ex).includes('halteres') && !['ext_nuque', 'squat_goblet', 'hip_thrust_halt'].includes(ex.id);
+// Exercices où l'on ne tient qu'UN haltère (la charge indiquée est celle de cet haltère).
+const ONE_DB = ['ext_nuque', 'squat_goblet', 'hip_thrust_halt', 'rowing_haltere', 'pullover', 'kickback', 'russian_twist'];
+export const oneDumbbell = (ex) => gearOf(ex).includes('halteres') && ONE_DB.includes(ex.id);
+// Exercices à DEUX haltères : la charge indiquée est celle de chaque haltère.
+export const perDumbbell = (ex) => gearOf(ex).includes('halteres') && !ONE_DB.includes(ex.id);
+// Précision de charge : « par haltère » (et le total) ou « un seul haltère ».
+export const dbNote = (ex, kg) => (perDumbbell(ex) && kg > 0 ? ` (2 haltères de ${fmtKg(kg)} kg = ${fmtKg(kg * 2)} kg au total)` : '');
 
 // Arrondi à ce qui existe vraiment : disques de 1,25 kg, haltères de 2 en 2, plaques de machine de 5 kg…
 export function roundLoad(ex, kg) {
@@ -259,12 +265,13 @@ export function warmupFor(item, kg) {
   return plan.map(([f, r]) => ({ kg: roundLoad(ex, kg * f), reps: r })).filter((w, i, a) => w.kg < kg && (!i || w.kg > a[i - 1].kg));
 }
 
-export function formatSets(sets, loaded, unit) {
+export function formatSets(sets, loaded, unit, ex) {
   if (!sets?.length) return '';
+  const u = ex && perDumbbell(ex) ? ' par haltère' : '';
   const r = (s) => `${s.reps}${unit === 'sec' ? ' s' : ''}`;
   if (!loaded || !sets.some((s) => s.kg > 0)) return sets.map(r).join(' · ');
   const same = sets.every((s) => s.kg === sets[0].kg);
-  return same ? `${fmtKg(sets[0].kg)} kg × ${sets.map(r).join(' · ')}` : sets.map((s) => `${fmtKg(s.kg)}×${r(s)}`).join(' · ');
+  return same ? `${fmtKg(sets[0].kg)} kg${u} × ${sets.map(r).join(' · ')}` : `${sets.map((s) => `${fmtKg(s.kg)}×${r(s)}`).join(' · ')}${u ? ' (kg par haltère)' : ''}`;
 }
 
 // Records battus par une séance par rapport à l'historique précédent.

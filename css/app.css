@@ -404,3 +404,12 @@ html[data-style="original"] .peek-line { border-bottom-color: var(--card-line); 
 .nx-load { font-family: var(--head); font-size: 1.75rem; }
 .nx-after { font-size: .9375rem; border-top: 1px solid var(--card-line); padding-top: 8px; width: 100%; }
 .nx-row { display: flex; flex-direction: column; align-items: flex-end; gap: 0; text-align: right; }
+
+/* Charge par haltère + aperçu des supersets */
+.db-total { text-align: center; font-weight: 700; font-size: .9375rem; background: var(--accent-soft); border: 1px solid var(--accent-mid); border-radius: 10px; padding: 6px 10px; }
+.ss-banner.mini { padding: 10px; gap: 8px; margin-top: 6px; }
+.ss-banner.mini .ss-bolt { font-size: 1.5rem; }
+.ss-banner.mini .ss-title { font-size: 1.25rem; }
+.ss-banner.mini .ss-msg { font-size: .9375rem; }
+.ss-ex { border-left: 6px solid var(--accent); box-shadow: -4px 0 14px var(--accent-mid); }
+.ss-notice { display: flex; flex-direction: column; gap: 2px; border-radius: 14px; padding: 12px 14px; background: var(--accent-soft); border: 2px solid var(--accent); }

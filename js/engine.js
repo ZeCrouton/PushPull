@@ -232,6 +232,7 @@ export function generate(profile) {
 
   // Sélection des exercices.
   const occurrence = {};
+  const seenIds = new Set(); // mode varié : exercices déjà placés dans une autre séance de la semaine
   const built = live.map((s, i) => {
     const used = new Set();
     const sessionPatterns = new Set();
@@ -242,7 +243,7 @@ export function generate(profile) {
       occurrence[m] = (occurrence[m] ?? -1) + 1;
       // Débutant : mêmes exercices d'une séance à l'autre pour apprendre et progresser.
       // Force : mêmes grands mouvements d'une séance à l'autre, pour progresser dessus.
-      const r = ctx.level === 'debutant' || ctx.prudent || ctx.goal === 'force' ? 0 : occurrence[m];
+      const r = !p.variete && (ctx.level === 'debutant' || ctx.prudent || ctx.goal === 'force') ? 0 : occurrence[m];
       // Lombaires : déjà travaillées par la charnière de hanche (soulevé de terre…), sauf débutant, prudent ou santé.
       if (m === 'lombaires' && sessionPatterns.has('charniere') && ctx.level !== 'debutant' && !ctx.prudent && ctx.goal !== 'sante') continue;
       const pool = candidates(m, ctx);
@@ -261,16 +262,22 @@ export function generate(profile) {
       const fresh = (pool) => pool.filter((e) => !picks.includes(e) && !picks.some((x) => x.p === e.p));
       // Évite aussi un schéma déjà présent dans la séance (ex. deux charnières de hanche).
       const freshS = (pool) => fresh(pool).filter((e) => !sessionPatterns.has(e.p));
-      const take = (pool) => {
+      const take = (pool, rr = r, keep = false) => {
         const from = [freshS(pool), fresh(pool), freshS(list), fresh(list), pool.filter((e) => !picks.includes(e))].find((x) => x.length);
         if (!from) return false;
-        picks.push(from[r % from.length]);
+        // Mode varié : on préfère un exercice pas encore fait dans une autre séance de la semaine.
+        const fresher = p.variete && !keep ? from.filter((x) => !seenIds.has(x.id)) : [];
+        const src = fresher.length ? fresher : from;
+        picks.push(src[rr % src.length]);
         return true;
       };
       // Gros muscles : on commence par un polyarticulaire, puis on varie.
       const seq = SEQ[m] === 'cic' ? [compounds, isos, compounds] : SEQ[m] === 'cii' ? [compounds, isos, isos] : BIG.includes(m) ? [compounds, compounds, isos] : [isos, isos, compounds];
       for (let j = 0; j < k; j++) {
-        if (!(take(seq[j]) || take(isos) || take(compounds))) break;
+        // Force : le grand mouvement (1er choix) reste le même pour progresser dessus, même en mode varié.
+        const keep = ctx.goal === 'force' && j === 0;
+        const rr = keep ? 0 : r;
+        if (!(take(seq[j], rr, keep) || take(isos, rr, keep) || take(compounds, rr, keep))) break;
       }
       // Remplacements de l'utilisateur : le préféré prend exactement la place de l'original.
       const chosen = withPrefs(picks, candidates(m, ctx, { keepEasier: true }), used, p.remplacements);
@@ -280,6 +287,7 @@ export function generate(profile) {
         const s2 = j === chosen.length - 1 ? rest : Math.ceil(rest / (chosen.length - j));
         rest -= s2;
         used.add(ex.id);
+        seenIds.add(ex.id);
         sessionPatterns.add(ex.p);
         const secondary = j > 0 && chosen.slice(0, j).some((x) => x && x.t === 'c');
         items.push(prescription(ex, Math.min(5, s2), m, ctx, { secondary }));
