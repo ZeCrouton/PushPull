@@ -904,7 +904,7 @@ function liveWork(L) {
       </div>`;
 
   const main = sides && half === 0
-    ? `<button class="btn btn-set" data-act="live-side">${icon.next(20)} ${sides[0]} fait → ${sides[1].toLowerCase()}</button>`
+    ? `<button class="btn btn-set btn-side" data-act="live-side"><span class="side-arrow" aria-hidden="true">${icon.next(22)}</span> ${sides[0]} fait → passe ${sides[1].startsWith('Bras') ? 'au' : 'à la'} ${sides[1].toLowerCase()}</button>`
     : set
     ? `<button class="btn btn-set" data-act="live-check" data-j="${j}">${icon.check(20)} ${item.ss && partner && !lastOfAll ? (chainNext >= 0 ? `Série faite → enchaîne ${isFirstOfPair ? 'B' : 'A'}` : `Série faite → repos ${restLabel(item.rest)}`) : T('setDone')}</button>`
     : isLast
@@ -1219,7 +1219,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.24.0</b>
+      <b>PushPull · version 1.24.1</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>

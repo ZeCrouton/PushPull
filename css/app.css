@@ -413,3 +413,10 @@ html[data-style="original"] .peek-line { border-bottom-color: var(--card-line); 
 .ss-banner.mini .ss-msg { font-size: .9375rem; }
 .ss-ex { border-left: 6px solid var(--accent); box-shadow: -4px 0 14px var(--accent-mid); }
 .ss-notice { display: flex; flex-direction: column; gap: 2px; border-radius: 14px; padding: 12px 14px; background: var(--accent-soft); border: 2px solid var(--accent); }
+
+/* Bouton « un côté fait → l'autre » : impossible à rater */
+.btn-side { position: relative; overflow: hidden; background: linear-gradient(90deg, #E3171B, #FF4B3E, #E3171B); background-size: 200% 100%; animation: side-pulse 1.6s ease-in-out infinite, side-shine 2.4s linear infinite; }
+.btn-side .side-arrow { display: inline-flex; animation: side-nudge 1s ease-in-out infinite; }
+@keyframes side-pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 var(--accent-mid); } 50% { transform: scale(1.025); box-shadow: 0 0 0 10px rgba(227, 23, 27, 0); } }
+@keyframes side-shine { to { background-position: -200% 0; } }
+@keyframes side-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
