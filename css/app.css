@@ -392,3 +392,15 @@ html[data-style="original"] .peek-line { border-bottom-color: var(--card-line); 
 @keyframes ss-blink { 50% { opacity: .55; } }
 .ss-msg { background: #0F1012; color: #fff; border-radius: 12px; padding: 10px 12px; font-size: 1rem; text-align: center; }
 .ss-next { border: 2px solid var(--accent); box-shadow: 0 0 18px var(--accent-mid); }
+
+/* Écran de repos : « ensuite » lisible d'un coup d'œil */
+.nx { gap: 6px; text-align: center; align-items: center; }
+.nx-tag { font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; border-radius: 999px; padding: 4px 12px; }
+.nx-tag.same { background: var(--surface-2); color: var(--text); }
+.nx-tag.new { background: var(--accent); color: var(--accent-ink); }
+.nx-name { font-size: 1.25rem; font-family: var(--head); }
+.nx-set { font-size: 1.125rem; color: var(--accent-text); }
+.nx-dots { font-size: 1.25rem; letter-spacing: .15em; color: var(--accent-text); }
+.nx-load { font-family: var(--head); font-size: 1.75rem; }
+.nx-after { font-size: .9375rem; border-top: 1px solid var(--card-line); padding-top: 8px; width: 100%; }
+.nx-row { display: flex; flex-direction: column; align-items: flex-end; gap: 0; text-align: right; }

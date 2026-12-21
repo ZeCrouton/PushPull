@@ -986,11 +986,14 @@ function liveRest(L) {
       ? ssBanner(L, ssGrp, ssNextIdx, { tour: j + 1, total: nextItem.log.length, link: 'rest', msg: `Après le repos : <b>${ssGrp[0] === ssNextIdx ? 'A' : 'B'}</b>, puis enchaîne <b>${ssGrp[0] === ssNextIdx ? 'B' : 'A'}</b> sans repos.` })
       : `<div class="ss-banner done" role="status"><div class="ss-top"><span class="ss-bolt">⚡</span><b class="ss-title">Superset terminé</b></div></div>`) : ''}
     ${nextItem && j >= 0 ? `
-    <div class="card flat${ssAgain ? ' ss-next' : ''}" style="gap:4px;text-align:center">
-      <span class="small muted">Ensuite · ${nextItem.ss ? 'superset, tour' : T('set').toLowerCase()} ${j + 1} sur ${nextItem.log.length}</span>
-      <b style="font-size:1rem">${exLink(nextItem.id)}</b>
+    <div class="card flat nx${ssAgain ? ' ss-next' : ''}">
+      <span class="nx-tag ${nextItem === item || ssAgain ? 'same' : 'new'}">${ssAgain ? 'Tour suivant du superset' : nextItem === item ? 'Même exercice' : 'Nouvel exercice'}</span>
+      <b class="nx-name">${exLink(nextItem.id)}</b>
       ${sidesOf(nextItem.id) ? `<span class="small">${sidesOf(nextItem.id)[0]}, puis ${sidesOf(nextItem.id)[1].toLowerCase()}</span>` : ''}
-      <b style="font-family:var(--head);font-size:1.75rem">${esc(setLabel(nextItem, nextItem.log[j]))}</b>
+      <b class="nx-set">${ssAgain ? 'Tour' : T('set')} ${j + 1} sur ${nextItem.log.length}</b>
+      <span class="nx-dots" aria-hidden="true">${nextItem.log.map((x, k) => (x.done ? '●' : k === j ? '◉' : '○')).join(' ')}</span>
+      <b class="nx-load">${esc(setLabel(nextItem, nextItem.log[j]))}</b>
+      <span class="nx-after">${restAfter(L, nextItem, j)}</span>
     </div>` : ''}
     ${last >= 0 ? `
     <div class="list"><button class="row" data-act="rest-fix">
@@ -999,7 +1002,7 @@ function liveRest(L) {
     ${upcoming.length ? `
     <details class="card flat" style="gap:8px">
       <summary style="cursor:pointer;font-weight:600">Voir les exercices suivants</summary>
-      <div class="list">${upcoming.map(({ it, n }) => `<div class="row"><span class="lbl">${n}. ${exLink(it.id)}${it === nextItem ? ' <span class="badge accent">ensuite</span>' : ''}${it === L.items[L.items.length - 1] ? ' <span class="badge">dernier exo</span>' : ''}</span><span class="val">${it.log.filter((x) => !x.done).length} × ${it.min === it.max ? it.min : `${it.min}–${it.max}`}${it.unit === 'sec' ? ' s' : ''}</span></div>`).join('')}<div class="row"><span class="lbl"><b>Fin de la séance</b></span><span class="val">C’est fini !</span></div></div>
+      <div class="list">${upcoming.map(({ it, n }) => `<div class="row"><span class="lbl">${n}. ${exLink(it.id)}${it === nextItem ? ' <span class="badge accent">ensuite</span>' : ''}${it === L.items[L.items.length - 1] ? ' <span class="badge">dernier exo</span>' : ''}</span><span class="val nx-row"><b>${it.log.filter((x) => !x.done).length === it.log.length ? `${it.log.length} séries` : `reste ${it.log.filter((x) => !x.done).length} sur ${it.log.length}`}</b><span class="small muted">${it.min === it.max ? it.min : `${it.min}–${it.max}`}${it.unit === 'sec' ? ' s' : ' reps'}</span></span></div>`).join('')}<div class="row"><span class="lbl"><b>Fin de la séance</b></span><span class="val">C’est fini !</span></div></div>
     </details>` : ''}
     ${doneItems.length ? `
     <details class="card flat" style="gap:8px">
@@ -1012,6 +1015,19 @@ function liveRest(L) {
       <button class="btn soft" data-act="rest-add">+15 s</button>
     </div>
   </main>`;
+}
+
+// Phrase « et après ? » sous la carte du repos : séries restantes et exercice suivant.
+function restAfter(L, it, j) {
+  const left = it.log.filter((x) => !x.done).length - 1;
+  const k = L.items.indexOf(it);
+  const grp = it.ss ? groupOf(L, k) : [k];
+  const end = Math.max(...grp);
+  const nxt = L.items.findIndex((o, q) => q > end && pendingSets(o));
+  const nm = nxt >= 0 ? EXERCISE[L.items[nxt].id].name : '';
+  const unit = it.ss ? 'tour' : 'série';
+  const rest = left > 0 ? `Ensuite : encore <b>${left} ${unit}${left > 1 ? 's' : ''}</b>` : `C’est la <b>dernière ${unit}</b>`;
+  return `${rest}${nm ? `, puis <b>${esc(nm)}</b>` : left > 0 ? ', puis fin de la séance' : ', puis <b>fin de la séance</b>'}.`;
 }
 
 // Supersets : exercices enchaînés, un seul repos par tour.
@@ -1194,7 +1210,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.23.0</b>
+      <b>PushPull · version 1.23.1</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
