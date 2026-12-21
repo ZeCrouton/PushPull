@@ -1005,7 +1005,7 @@ function liveRest(L) {
     <details class="card flat" style="gap:8px">
       <summary style="cursor:pointer;font-weight:600">Voir les exercices suivants</summary>
       <span class="small muted">Après l’exercice « ensuite » ci-dessus</span>
-      <div class="list">${upcoming.map(({ it, n }) => `<div class="row"><span class="lbl">${n}. ${exLink(it.id)}${it === nextItem ? ' <span class="badge accent">ensuite</span>' : ''}${it === L.items[L.items.length - 1] ? ' <span class="badge">dernier exo</span>' : ''}</span><span class="val nx-row"><b>${it.log.filter((x) => !x.done).length === it.log.length ? `${it.log.length} séries` : `reste ${it.log.filter((x) => !x.done).length} sur ${it.log.length}`}</b><span class="small muted">${it.min === it.max ? it.min : `${it.min}–${it.max}`}${it.unit === 'sec' ? ' s' : ' reps'}</span></span></div>`).join('')}<div class="row"><span class="lbl"><b>Fin de la séance</b></span><span class="val">C’est fini !</span></div></div>
+      <div class="list">${upcoming.map(({ it, n }) => `<div class="row"><span class="lbl">${n}. ${exLink(it.id)}${it === L.items[L.items.length - 1] ? ' <span class="badge">dernier exo</span>' : ''}</span><span class="val nx-row"><b>${it.log.filter((x) => !x.done).length === it.log.length ? `${it.log.length} séries` : `reste ${it.log.filter((x) => !x.done).length} sur ${it.log.length}`}</b><span class="small muted">${it.min === it.max ? it.min : `${it.min}–${it.max}`}${it.unit === 'sec' ? ' s' : ' reps'}</span></span></div>`).join('')}<div class="row"><span class="lbl"><b>Fin de la séance</b></span><span class="val">C’est fini !</span></div></div>
     </details>` : ''}
     ${doneItems.length ? `
     <details class="card flat" style="gap:8px">
