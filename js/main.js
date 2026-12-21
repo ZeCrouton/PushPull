@@ -870,6 +870,11 @@ function liveWork(L) {
   const half = item.half ? 1 : 0;
   const tip = (item.previous.length ? `La dernière fois : ${formatSets(item.previous, loaded, item.unit)}. ` : '') + item.plan.text;
 
+  const ssMsg = () => (chainNext >= 0
+    ? `Série faite → enchaîne <b>${isFirstOfPair ? 'B' : 'A'}</b> tout de suite, <b>sans repos</b>.`
+    : lastOfAll ? 'Dernière série de ce superset.'
+    : `Série faite → <b>repos ${restLabel(item.rest)}</b>, puis tour suivant.`);
+
   const stepper = (key, act, label, value, less, more) => `
     <div class="stepper">
       <button class="icon-btn" data-act="${act}" data-dir="-1" aria-label="${less}">−</button>
@@ -910,7 +915,7 @@ function liveWork(L) {
     ${liveTopbar(L)}
     ${sides ? `<div role="status" style="background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--head);text-transform:uppercase;letter-spacing:.08em"><b style="font-size:1.375rem">${sides[half]}</b><span style="font-size:1rem;font-weight:700">Côté ${half + 1} / 2</span></div>
     <span class="small" style="margin-top:-6px">${half === 0 ? `Fais tes répétitions <b>${sides[0].toLowerCase()}</b>, puis passe au <b>${sides[1].toLowerCase()}</b> pour le même nombre.` : `Même nombre de répétitions, cette fois <b>${sides[1].toLowerCase()}</b>.`}</span>` : ''}
-    ${item.ss && partner && set ? `<div role="status" style="background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--head);text-transform:uppercase;letter-spacing:.08em"><b style="font-size:1.375rem">⚡ Superset</b><span style="font-size:1rem;font-weight:700">Tour ${ssTour} / ${item.log.length}</span></div>` : ''}
+    ${item.ss && partner && set ? ssFrame() + ssBanner(L, grp, L.idx, { tour: ssTour, total: item.log.length, link: chainNext >= 0 ? 'chain' : 'rest', msg: ssMsg() }) : ''}
     <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
       <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
         <p class="kicker">${esc(L.name)} · ${T('unit')} ${L.idx + 1} / ${L.items.length}</p>
@@ -918,15 +923,7 @@ function liveWork(L) {
       </div>
       ${EXERCISE[item.id] ? `<button type="button" class="ex-thumb" data-act="ex-preview" data-id="${item.id}" aria-label="Agrandir le mouvement : ${esc(ex.name)}">${exDemo(item.id)}</button>` : ''}
     </div>
-    ${item.ss && partner && set ? `
-    <div class="card flat" style="gap:8px;border-color:var(--accent)">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span class="badge ${isFirstOfPair ? 'accent' : ''}">A · ${esc(EXERCISE[(isFirstOfPair ? item : partner).id].name)}</span>
-        <span aria-hidden="true">→</span>
-        <span class="badge ${isFirstOfPair ? '' : 'accent'}">B · ${esc(EXERCISE[(isFirstOfPair ? partner : item).id].name)}</span>
-      </div>
-      <span class="small"><b>${isFirstOfPair ? 'Tu es sur A.' : 'Tu es sur B, enchaîné juste après A.'}</b> ${chainNext >= 0 ? `Quand ta série est faite, enchaîne tout de suite ${isFirstOfPair ? 'B' : 'A'}, <b>sans repos</b>.` : lastOfAll ? 'Dernière série de ce superset.' : isFirstOfPair ? `Série seule (ton partenaire a fini) : après, <b>repose-toi ${restLabel(item.rest)}</b>.` : `Après cette série, <b>repose-toi ${restLabel(item.rest)}</b>, puis tour suivant (retour sur A).`}</span>
-    </div>` : ''}
+
     ${set ? `
     <div class="card flat set-card">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
@@ -972,16 +969,24 @@ function liveRest(L) {
   const last = item.log.map((x) => x.done).lastIndexOf(true);
   const doneItems = L.items.filter((it) => it.log.some((x) => x.done));
   const upcoming = L.items.map((it, k) => ({ it, n: k + 1 })).filter(({ it, n }) => n - 1 >= L.idx && it.log.some((x) => !x.done));
+  const ssRest = item.ss;
+  const ssGrp = ssRest ? groupOf(L, L.idx) : [];
+  const ssNextIdx = ssRest ? afterRest(L) : -1;
+  const ssAgain = ssRest && nextItem && nextItem.ss === item.ss && j >= 0;
   return `
   <main class="screen live">
+    ${ssRest ? ssFrame() : ''}
     ${liveTopbar(L)}
     <div class="rest" role="timer" aria-label="Temps de repos restant">
       <h1 class="kicker">${T('rest')}</h1>
       <span class="rest-time" data-rest-left>${mmss(left)}</span>
       <div class="rest-track"><div data-rest-bar style="width:${Math.round((left / L.rest.total) * 100)}%"></div></div>
     </div>
+    ${ssRest ? (ssAgain
+      ? ssBanner(L, ssGrp, ssNextIdx, { tour: j + 1, total: nextItem.log.length, link: 'rest', msg: `Après le repos : <b>${ssGrp[0] === ssNextIdx ? 'A' : 'B'}</b>, puis enchaîne <b>${ssGrp[0] === ssNextIdx ? 'B' : 'A'}</b> sans repos.` })
+      : `<div class="ss-banner done" role="status"><div class="ss-top"><span class="ss-bolt">⚡</span><b class="ss-title">Superset terminé</b></div></div>`) : ''}
     ${nextItem && j >= 0 ? `
-    <div class="card flat" style="gap:4px;text-align:center">
+    <div class="card flat${ssAgain ? ' ss-next' : ''}" style="gap:4px;text-align:center">
       <span class="small muted">Ensuite · ${nextItem.ss ? 'superset, tour' : T('set').toLowerCase()} ${j + 1} sur ${nextItem.log.length}</span>
       <b style="font-size:1rem">${exLink(nextItem.id)}</b>
       ${sidesOf(nextItem.id) ? `<span class="small">${sidesOf(nextItem.id)[0]}, puis ${sidesOf(nextItem.id)[1].toLowerCase()}</span>` : ''}
@@ -1025,6 +1030,17 @@ function afterRest(L) {
   const end = Math.max(...g);
   const next = L.items.findIndex((it, k) => k > end && pendingSets(it));
   return next >= 0 ? next : Math.min(L.items.length - 1, end + 1);
+}
+// Bannière superset : très visible, identique pendant la série et pendant le repos.
+const ssFrame = () => '<div class="ss-frame" aria-hidden="true"></div>';
+function ssBanner(L, grp, activeIdx, o) {
+  const slot = (k, i) => `<div class="ss-slot ${k === activeIdx ? 'on' : 'off'}"><b>${i ? 'B' : 'A'}</b><span>${esc(EXERCISE[L.items[k].id].name)}</span></div>`;
+  const link = o.link === 'chain' ? '<div class="ss-link go">SANS<br>REPOS</div>' : '<div class="ss-link wait">REPOS<br>ENTRE<br>TOURS</div>';
+  return `<div class="ss-banner" role="status">
+    <div class="ss-top"><span class="ss-bolt" aria-hidden="true">⚡</span><b class="ss-title">SUPERSET</b><span class="ss-tour">Tour ${o.tour}/${o.total}</span></div>
+    <div class="ss-pair">${slot(grp[0], 0)}${link}${slot(grp[1], 1)}</div>
+    <div class="ss-msg">${o.msg}</div>
+  </div>`;
 }
 const partnerName = (list, e) => { const o = e.ss ? list.find((x) => x !== e && x.ss === e.ss) : null; return o ? EXERCISE[o.id]?.name : ''; };
 
@@ -1178,7 +1194,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.22.2</b>
+      <b>PushPull · version 1.23.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
