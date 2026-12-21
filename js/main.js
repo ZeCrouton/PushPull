@@ -968,7 +968,9 @@ function liveRest(L) {
   const j = nextItem ? nextItem.log.findIndex((x) => !x.done) : -1;
   const last = item.log.map((x) => x.done).lastIndexOf(true);
   const doneItems = L.items.filter((it) => it.log.some((x) => x.done));
-  const upcoming = L.items.map((it, k) => ({ it, n: k + 1 })).filter(({ it, n }) => n - 1 >= L.idx && it.log.some((x) => !x.done));
+  const nxGrp = nextItem ? (nextItem.ss ? groupOf(L, L.items.indexOf(nextItem)) : [L.items.indexOf(nextItem)]) : [];
+  // Seulement ce qui vient APRÈS l'exercice « ensuite » (sinon il serait compté deux fois).
+  const upcoming = L.items.map((it, k) => ({ it, n: k + 1 })).filter(({ it, n }) => n - 1 > Math.max(L.idx, ...nxGrp) && it.log.some((x) => !x.done));
   const ssRest = item.ss;
   const ssGrp = ssRest ? groupOf(L, L.idx) : [];
   const ssNextIdx = ssRest ? afterRest(L) : -1;
@@ -1002,6 +1004,7 @@ function liveRest(L) {
     ${upcoming.length ? `
     <details class="card flat" style="gap:8px">
       <summary style="cursor:pointer;font-weight:600">Voir les exercices suivants</summary>
+      <span class="small muted">Après l’exercice « ensuite » ci-dessus</span>
       <div class="list">${upcoming.map(({ it, n }) => `<div class="row"><span class="lbl">${n}. ${exLink(it.id)}${it === nextItem ? ' <span class="badge accent">ensuite</span>' : ''}${it === L.items[L.items.length - 1] ? ' <span class="badge">dernier exo</span>' : ''}</span><span class="val nx-row"><b>${it.log.filter((x) => !x.done).length === it.log.length ? `${it.log.length} séries` : `reste ${it.log.filter((x) => !x.done).length} sur ${it.log.length}`}</b><span class="small muted">${it.min === it.max ? it.min : `${it.min}–${it.max}`}${it.unit === 'sec' ? ' s' : ' reps'}</span></span></div>`).join('')}<div class="row"><span class="lbl"><b>Fin de la séance</b></span><span class="val">C’est fini !</span></div></div>
     </details>` : ''}
     ${doneItems.length ? `
@@ -1210,7 +1213,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.23.1</b>
+      <b>PushPull · version 1.23.2</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
