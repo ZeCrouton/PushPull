@@ -44,7 +44,7 @@ export function chartSvg(points, { fmt = (v) => String(Math.round(v)), suffix = 
     ${points.map((p, i) => `
       ${p.mark ? `<circle cx="${x(p, i)}" cy="${y(p.value)}" r="8" fill="none" stroke="var(--accent)" stroke-width="2"/>` : ''}
       <circle cx="${x(p, i)}" cy="${y(p.value)}" r="${trend ? 3 : 4}" fill="${dotFill}" stroke="var(--surface)" stroke-width="2"/>
-      <circle cx="${x(p, i)}" cy="${y(p.value)}" r="16" fill="transparent" style="cursor:pointer" data-act="readout" tabindex="0" role="button" aria-label="${esc(fmtDate(p.date))} : ${fmt(p.value)}${suffix}" data-text="${esc(fmtDate(p.date))} : ${fmt(p.value)}${suffix}${p.mark ? ' · record' : ''}"/>`).join('')}
+      <circle cx="${x(p, i)}" cy="${y(p.value)}" r="16" fill="transparent" style="cursor:pointer" data-act="readout" tabindex="0" role="button" aria-label="${esc(fmtDate(p.date))} : ${p.text ? esc(p.text) : fmt(p.value) + suffix}" data-text="${esc(fmtDate(p.date))} : ${p.text ? esc(p.text) : fmt(p.value) + suffix}${p.mark ? ' · record' : ''}"/>`).join('')}
   </svg>`;
 }
 
@@ -97,13 +97,13 @@ export function bodySection(levels, neglected, labels) {
       <span><span class="dot-key" style="background:var(--accent-mid)"></span>en cours</span>
       <span><span class="dot-key" style="background:var(--accent)"></span>objectif atteint</span>
     </div>
-    ${neglected.length ? `<p class="small muted">À travailler cette semaine : ${esc(neglected.map((m) => labels[m] || m).join(', '))}.</p>` : '<p class="small muted">Tout est couvert pour l’instant, bien joué.</p>'}
+    ${!neglected ? '' : neglected.length ? `<p class="small muted">À travailler cette semaine : ${esc(neglected.map((m) => labels[m] || m).join(', '))}.</p>` : '<p class="small muted">Tout est couvert pour l’instant, bien joué.</p>'}
   </div>`;
 }
 
 // ---------- Calendrier ----------
 
-export function calendarSection(grid, streak) {
+export function calendarSection(grid, streak, links = {}) {
   const head = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
   return `
   <p class="group-title">Calendrier</p>
@@ -114,8 +114,16 @@ export function calendarSection(grid, streak) {
     </div>
     <div class="cal" role="group" aria-label="Séances du mois">
       ${head.map((h) => `<span class="cal-h">${h}</span>`).join('')}
-      ${grid.cells.map((c) => (c ? `<span class="cal-d${c.count ? ' on' : ''}${c.today ? ' today' : ''}" ${c.count ? `aria-label="${c.day} : ${c.count} séance${c.count > 1 ? 's' : ''}"` : ''}>${c.count ? icon.check(12) : c.day}</span>` : '<span></span>')).join('')}
+      ${grid.cells.map((c) => {
+        if (!c) return '<span></span>';
+        const cls = `cal-d${c.count ? ' on' : ''}${c.today ? ' today' : ''}`;
+        const inner = c.count ? icon.check(12) : c.day;
+        return c.count && links[c.day] != null
+          ? `<a class="${cls}" href="#/journal/${links[c.day]}" aria-label="${c.day} : voir la séance">${inner}</a>`
+          : `<span class="${cls}">${inner}</span>`;
+      }).join('')}
     </div>
+    <p class="small muted">Touche un jour coché pour voir la séance.</p>
     <p class="small muted">${streak ? `${icon.flame(14)} ${streak} semaine${streak > 1 ? 's' : ''} d’affilée${streak >= 4 ? ' : continue comme ça !' : '.'}` : 'Une séance cette semaine relance ta série.'}</p>
   </div>`;
 }

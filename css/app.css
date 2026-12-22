@@ -420,3 +420,17 @@ html[data-style="original"] .peek-line { border-bottom-color: var(--card-line); 
 @keyframes side-pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 var(--accent-mid); } 50% { transform: scale(1.025); box-shadow: 0 0 0 10px rgba(227, 23, 27, 0); } }
 @keyframes side-shine { to { background-position: -200% 0; } }
 @keyframes side-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
+
+/* Écran Progrès : onglets, blocs repliables, fiche exercice */
+.ptabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0; }
+.ptabs .chip { justify-content: center; padding: 0 4px; font-weight: 700; }
+.ptabs .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.recap { font-size: 1rem; }
+.fold { gap: 0; }
+.fold > summary { cursor: pointer; }
+.fold-body { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
+html[data-style] .fold-body > .group-title:first-child { display: none; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stat-set { font-size: 1.0625rem !important; }
+a.cal-d { text-decoration: none; color: #fff; }
+.peek-line[hidden] { display: none; }

@@ -648,129 +648,148 @@ function viewLogEntry(i) {
   </main>`;
 }
 
+// Bloc repliable de l'écran Progrès (l'état ouvert survit aux rafraîchissements).
+const foldBlock = (key, title, body, extra = '') => `
+  <details class="card flat fold" data-fold="${key}" ${ui.fold?.[key] ? 'open' : ''}>
+    <summary><b>${title}</b>${extra ? ` <span class="small muted">${extra}</span>` : ''}</summary>
+    <div class="fold-body">${body}</div>
+  </details>`;
+
+// Fiche d'un exercice : courbe, record, dernières séances et objectifs.
+function exerciseSheet(records, selected, now) {
+  const ex = EXERCISE[selected];
+  const rec = records.find((r) => r.id === selected);
+  const loaded = rec.loaded;
+  const unit = rec.unit;
+  const metric = loaded ? ui.chartMetric || 'kg' : 'reps';
+  const range = ui.chartRange || 'all';
+  const suffix = metric === 'reps' ? (unit === 'sec' ? ' s' : ' rép.') : ' kg';
+  const hist = entriesFor(state.log, selected);
+  const all = hist.filter((e) => usesKg(ex, e.sets) === loaded && score(ex, e.sets) > 0);
+  const bestSet = (e) => e.sets.reduce((a, b) => (score(ex, [b]) > score(ex, [a]) ? b : a));
+  const txt = (e) => { const s = bestSet(e); return loaded ? `${fmtKg(s.kg)} kg${perDumbbell(ex) ? ' par haltère' : ''} × ${s.reps}` : `${s.reps}${suffix}`; };
+  const f = (v) => (metric === 'reps' ? String(Math.round(v)) : fmtKg(Math.round(v * 2) / 2));
+  let top = 0;
+  let pts = all.map((e, i) => {
+    const sc = score(ex, e.sets);
+    const mark = i > 0 && sc > top;
+    top = Math.max(top, sc);
+    return { date: e.date, value: metric === 'kg' ? bestSet(e).kg || 0 : sc, mark, text: metric === 'kg' ? txt(e) : '' };
+  });
+  const days = { '4w': 28, '3m': 92 }[range];
+  if (days) { const cut = toISO(new Date(now.getTime() - days * 864e5)); const cropped = pts.filter((q) => q.date >= cut); if (cropped.length) pts = cropped; }
+  const last = all[all.length - 1];
+  const record = all.reduce((a, b) => (score(ex, b.sets) > score(ex, a.sets) ? b : a), all[0]);
+  const chips = (items, act, key, cur) => items.map(([id, l]) => `<button class="chip" data-act="${act}" data-${key}="${id}" aria-pressed="${cur === id}">${l}</button>`).join('');
+  const day = (d) => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const line = (e) => `<div class="row"><span class="lbl small">${esc(day(e.date))}</span><span class="val small">${esc(formatSets(e.sets, loaded, unit, ex))}</span></div>`;
+  const rev = hist.slice().reverse();
+  const goals = (state.goals || []).filter((g) => g.exId === selected);
+  return `
+    <p class="group-title">Fiche exercice</p>
+    <div class="card flat" id="ex-sheet">
+      <label class="sr" for="f-chart">Exercice</label>
+      <select id="f-chart" class="input" data-chart-select style="font-size:0.9375rem">
+        ${records.map((r) => `<option value="${r.id}" ${r.id === selected ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
+      </select>
+      ${last ? `<div class="grid2">
+        <div class="stat"><span>Record</span><b class="stat-set">${esc(txt(record))}</b><span>${esc(day(record.date))}</span></div>
+        <div class="stat"><span>Dernière séance</span><b class="stat-set">${esc(txt(last))}</b><span>${esc(day(last.date))}</span></div>
+      </div>` : ''}
+      ${pts.length > 1 ? `
+      ${loaded ? `<div class="chips" role="group" aria-label="Mesure">${chips([['kg', 'Meilleure série (kg)'], ['max', 'Max estimé']], 'chart-metric', 'm', metric)}</div>` : ''}
+      <div class="chips" role="group" aria-label="Période">${chips([['4w', '4 semaines'], ['3m', '3 mois'], ['all', 'Tout']], 'chart-range', 'r', range)}</div>
+      ${chartSvg(pts, { fmt: f, suffix, line: true, label: `Évolution sur ${pts.length} séances, de ${f(pts[0].value)} à ${f(pts[pts.length - 1].value)}${suffix}` })}
+      <p class="small muted" data-readout aria-live="polite">Touche un point pour voir sa valeur.</p>
+      <details><summary class="small muted" style="cursor:pointer">❓ Comment lire la courbe</summary>
+        <p class="small muted">Un point = ta meilleure série d’une séance (le nombre de séries ne la fait pas monter). Un cercle marque un record, le pointillé la tendance. Une séance sous le record est normale.${loaded ? ' « Max estimé » : le poids que tu pourrais sans doute soulever une seule fois, calculé à partir de tes séries. Tu n’as pas à l’essayer.' : ''}</p>
+      </details>` : '<p class="small muted">Fais cet exercice encore une fois pour voir ta courbe.</p>'}
+      <b class="small">Dernières séances</b>
+      <div class="list">${rev.slice(0, 3).map(line).join('')}</div>
+      ${rev.length > 3 ? `<details><summary class="small muted" style="cursor:pointer">Voir les séances plus anciennes</summary><div class="list">${rev.slice(3).map(line).join('')}</div></details>` : ''}
+      ${goals.map((g) => { const p = goalProgress(state.log, g); return `<div style="display:flex;flex-direction:column;gap:4px"><span class="small"><b>Objectif ${fmtKg(g.target)} kg</b> · ${p.done ? 'atteint !' : `encore ${fmtKg(p.left)} kg`}</span><div class="rest-track"><div style="width:${p.pct}%"></div></div></div>`; }).join('')}
+      ${hasLoad(ex) ? `<button class="btn sm soft" data-act="goal-add" data-id="${selected}">+ Objectif sur cet exercice</button>` : ''}
+    </div>`;
+}
+
 function viewProgress() {
   const log = [...state.log].sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
   const now = new Date();
   const fmt = (iso) => new Date(iso + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const p = state.profile;
-  const weeks = weeklySets(state.log);
+  const tab = ui.progTab || 'resume';
   const records = bests(state.log);
   const tracked = records.map((r) => r.id);
   const mostTracked = [...tracked].sort((x, y) => entriesFor(state.log, y).length - entriesFor(state.log, x).length)[0];
   const selected = tracked.includes(ui.chartEx) ? ui.chartEx : mostTracked;
-  const range = ui.chartRange || 'all';
-  let curve = '';
-  if (selected) {
-    const ex = EXERCISE[selected];
-    const rec = records.find((r) => r.id === selected);
-    const loaded = rec.loaded;
-    const unit = rec.unit;
-    let pts = entriesFor(state.log, selected).filter((e) => usesKg(ex, e.sets) === loaded).map((e) => ({ date: e.date, value: score(ex, e.sets) })).filter((q) => q.value > 0);
-    let top = 0;
-    pts.forEach((q) => { q.mark = pts.indexOf(q) > 0 && q.value > top; top = Math.max(top, q.value); });
-    const days = { '4w': 28, '3m': 92 }[range];
-    if (days) { const cut = toISO(new Date(now.getTime() - days * 864e5)); const cropped = pts.filter((q) => q.date >= cut); if (cropped.length) pts = cropped; }
-    const prog = progression(state.log, selected);
-    const first = pts[0].value, lastV = pts[pts.length - 1].value;
-    const diff = lastV - first;
-    const what = loaded ? 'Max théorique sur 1 répétition' : unit === 'sec' ? 'Meilleure tenue' : 'Meilleure série';
-    const suffix = loaded ? ' kg' : unit === 'sec' ? ' s' : ' rép.';
-    const f = (v) => (loaded ? fmtKg(Math.round(v * 2) / 2) : String(Math.round(v)));
-    curve = `
-    <p class="group-title">Courbe par exercice</p>
-    <div class="card flat">
-      <label class="sr" for="f-chart">Exercice</label>
-      <select id="f-chart" class="input" data-chart-select style="font-size:0.9375rem">
-        ${records.map((r) => `<option value="${r.id}" ${r.id === selected ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
-      </select>
-      <div class="chips" role="group" aria-label="Période">
-        ${[['4w', '4 semaines'], ['3m', '3 mois'], ['all', 'Tout']].map(([id, l]) => `<button class="chip" data-act="chart-range" data-r="${id}" aria-pressed="${range === id}">${l}</button>`).join('')}
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-        <span class="small muted">${what}</span>
-        ${prog && prog.gain > 0 ? `<span class="badge accent">Record : ${loaded ? '+' + fmtKg(Math.round(prog.gain * 10) / 10) + ' kg' : '+' + Math.round(prog.gain)} depuis le début (${prog.pct} %)</span>` : pts.length > 1 && diff !== 0 ? `<span class="badge">${diff > 0 ? '+' : ''}${loaded ? fmtKg(Math.round(diff * 10) / 10) + ' kg' : Math.round(diff)} sur la période</span>` : ''}
-      </div>
-      ${chartSvg(pts, { fmt: f, suffix, line: true, label: `Évolution sur ${pts.length} séances, de ${f(first)} à ${f(lastV)}${suffix}` })}
-      ${(() => {
-        const all = entriesFor(state.log, selected).filter((e) => usesKg(ex, e.sets) === loaded && score(ex, e.sets) > 0);
-        if (all.length < 2) return '';
-        const bestSet = (e) => e.sets.reduce((a, b) => (score(ex, [b]) > score(ex, [a]) ? b : a));
-        const last = all[all.length - 1];
-        const record = all.reduce((a, b) => (score(ex, b.sets) > score(ex, a.sets) ? b : a));
-        const txt = (e) => { const s = bestSet(e); return loaded ? `${fmtKg(s.kg)} kg${perDumbbell(ex) ? ' par haltère' : ''} × ${s.reps}` : `${s.reps}${suffix}`; };
-        const under = score(ex, last.sets) < score(ex, record.sets);
-        return `<div class="list">
-          <div class="row"><span class="lbl">Dernière séance<br><span class="small muted">meilleure série</span></span><span class="val">${esc(txt(last))}</span></div>
-          <div class="row"><span class="lbl">Record<br><span class="small muted">meilleure série</span></span><span class="val">${esc(txt(record))}</span></div>
-        </div>
-        <p class="small">${under ? 'La courbe suit ta <b>meilleure série</b> de chaque séance, pas le nombre de séries. Une séance en dessous du record est normale.' : '<b>Ta dernière séance égale ton record. Bravo !</b>'}</p>`;
-      })()}
-      <p class="small muted" data-readout aria-live="polite">${pts.length > 1 ? 'Touche un point pour voir sa valeur. Un cercle marque un record, le pointillé la tendance.' : 'Fais cet exercice encore une fois pour voir ta courbe.'}</p>
-      ${loaded ? '<p class="small muted">Le max théorique est le poids que tu pourrais sans doute soulever une seule fois. L’app le calcule à partir de tes séries : tu ne l’as pas soulevé et tu n’as pas à l’essayer. Il sert à voir si tu progresses.</p>' : ''}
-      <details><summary class="small muted" style="cursor:pointer">Voir les valeurs</summary>
-        <div class="list" style="margin-top:8px">${entriesFor(state.log, selected).slice().reverse().map((e) => `<div class="row"><span class="lbl small">${esc(new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span><span class="val small">${esc(formatSets(e.sets, loaded, unit, EXERCISE[selected]))}</span></div>`).join('')}</div>
-      </details>
-    </div>`;
-  }
+  const empty = '<div class="notice"><span>Fais une séance guidée pour voir apparaître tes courbes et tes records.</span></div>';
+  let body = '';
 
-  // Muscles de la semaine
-  const wkStart = statsMonday(now), wkEnd = new Date(wkStart); wkEnd.setDate(wkEnd.getDate() + 7);
-  const counts = setsByMuscle(state.log, wkStart, wkEnd);
-  const target = targetSets(p);
-  const labels = Object.fromEntries(MUSCLES.map((m) => [m.id, m.label.toLowerCase()]));
-  const neglected = ((now.getDay() + 6) % 7) >= 3 ? Object.keys(target).filter((id) => target[id] > 0 && !counts[id]) : [];
+  if (tab === 'resume') {
+    const wkStart = statsMonday(now), wkEnd = new Date(wkStart); wkEnd.setDate(wkEnd.getDate() + 7);
+    const counts = setsByMuscle(state.log, wkStart, wkEnd);
+    const target = targetSets(p);
+    const labels = Object.fromEntries(MUSCLES.map((m) => [m.id, m.label.toLowerCase()]));
+    const neglected = ((now.getDay() + 6) % 7) >= 3 ? Object.keys(target).filter((id) => target[id] > 0 && !counts[id]) : [];
+    const done = state.log.filter((l) => l.date >= toISO(wkStart) && l.date < toISO(wkEnd)).length;
+    const planned = (p.jours || []).length;
+    const recent = recentRecords(state.log, 30, now);
+    const phrase = [
+      `<b>${done}${planned ? ` sur ${planned}` : ''} séance${(planned || done) > 1 ? 's' : ''}</b> cette semaine.`,
+      neglected.length ? `À travailler : ${esc(neglected.slice(0, 3).map((m) => labels[m] || m).join(', '))}${neglected.length > 3 ? '…' : ''}.` : '',
+      recent.length && daysAgo(recent[0].date, now) <= 7 ? `Record récent : <b>${esc(recent[0].name)}</b>.` : ''
+    ].filter(Boolean).join(' ');
 
-  // Poids de corps
-  const ws = cleanWeights(state.weights);
-  const verdict = weightVerdict(ws, p.objectif, Number(p.taille), p.niveau);
-  const tProg = targetProgress(ws, p.poidsCible);
-  const sinceW = ws.length ? Math.floor((now - dayOf(ws[ws.length - 1].date)) / 864e5) : 99;
-
-  // Objectifs perso
-  const goals = state.goals || [];
-  const gProg = goals.map((g) => goalProgress(state.log, g));
-  const gNames = goals.map((g) => (EXERCISE[g.exId]?.name || 'Exercice') + (EXERCISE[g.exId] && perDumbbell(EXERCISE[g.exId]) ? ' (kg par haltère)' : ''));
-
-  const vol = volumeStats(state.log, now);
-  const recent = recentRecords(state.log, 30, now);
-  const month = log.filter((l) => l.date.startsWith(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)).length;
-  return `
-  <main class="screen with-nav">
-    <div class="topbar"><h1 style="font-size:1.625rem">Progrès</h1></div>
-    <h2 class="sec-title">Mes chiffres</h2>
-    <div class="grid3">
-      <div class="stat"><b>${state.log.length}</b><span>séances</span></div>
-      <div class="stat"><b>${month}</b><span>ce mois-ci</span></div>
-      <div class="stat"><b>${weekStreak()}</b><span>sem. d’affilée</span></div>
-    </div>
-    ${recordsSection(recent, fmtKg)}
-    ${state.log.length ? bodySection(muscleLevels(counts, target), neglected, labels) : ''}
-    ${calendarSection(monthGrid(state.log, now.getFullYear(), now.getMonth(), now), weekStreak())}
-    ${state.log.length ? volumeSection(vol) : ''}
-    ${weightSection({ weights: ws, verdict, target: tProg, goalLabel: GOAL[p.objectif]?.label, daysSince: sinceW })}
-    <p class="group-title">Séries par semaine</p>
-    <div class="card flat">
-      ${barChart(weeks)}
-      <p class="small muted" data-readout aria-live="polite">Touche une barre pour voir le détail.</p>
-    </div>
-    ${curve || '<div class="notice"><span>Fais une séance guidée pour voir apparaître tes courbes et tes records.</span></div>'}
-    ${stagnationSection(stagnating(state.log, now))}
+    const ws = cleanWeights(state.weights);
+    const verdict = weightVerdict(ws, p.objectif, Number(p.taille), p.niveau);
+    const tProg = targetProgress(ws, p.poidsCible);
+    const sinceW = ws.length ? Math.floor((now - dayOf(ws[ws.length - 1].date)) / 864e5) : 99;
+    const goals = state.goals || [];
+    const gProg = goals.map((g) => goalProgress(state.log, g));
+    const gNames = goals.map((g) => (EXERCISE[g.exId]?.name || 'Exercice') + (EXERCISE[g.exId] && perDumbbell(EXERCISE[g.exId]) ? ' (kg par haltère)' : ''));
+    const badges = badgeList(state.log, ws);
+    body = `
+    <div class="notice recap"><span>${phrase}</span></div>
+    ${state.log.length ? bodySection(muscleLevels(counts, target), null, labels) : ''}
+    ${recordsSection(recent.slice(0, 1), fmtKg)}
     ${goalsSection(goals, gProg, gNames, fmtKg)}
-    ${badgesSection(badgeList(state.log, ws))}
-    ${records.length ? `<p class="group-title">Records</p>
-    <div class="list">${records.slice(0, 8).map((r) => {
-      const pr = progression(state.log, r.id);
-      return `
-      <div class="peek-line"><button class="row" data-act="chart-pick" data-id="${r.id}">
-        <span class="lbl">${esc(r.name)}<br><span class="small muted">${esc(new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}${r.loaded ? ` · max théorique : ${fmtKg(Math.round(r.score * 10) / 10)} kg` : ''}${pr && pr.gain > 0 ? ` · +${r.loaded ? fmtKg(Math.round(pr.gain * 10) / 10) + ' kg' : Math.round(pr.gain)} depuis le début` : ''}</span></span>
+    ${foldBlock('poids', 'Poids de corps', weightSection({ weights: ws, verdict, target: tProg, goalLabel: GOAL[p.objectif]?.label, daysSince: sinceW }), ws.length ? `${fmtKg(ws[ws.length - 1].kg)} kg` : '')}
+    ${state.log.length ? foldBlock('volume', 'Volume et séries', `${volumeSection(volumeStats(state.log, now))}
+      ${barChart(weeklySets(state.log))}
+      <p class="small muted" data-readout aria-live="polite">Touche une barre pour voir le détail.</p>`) : ''}
+    ${foldBlock('badges', 'Badges', badgesSection(badges), `${badges.filter((b) => b.got).length} sur ${badges.length}`)}
+    ${state.log.length ? `<button class="btn soft" data-act="share-card">${icon.upload(18)} Partager mon bilan du mois</button>` : ''}`;
+  } else if (tab === 'exos') {
+    body = !selected ? empty : `
+    ${exerciseSheet(records, selected, now)}
+    ${stagnationSection(stagnating(state.log, now))}
+    <p class="group-title">Records</p>
+    <input class="input" type="search" data-rec-search placeholder="Chercher un exercice" aria-label="Chercher un exercice">
+    <div class="list">${records.map((r) => `
+      <div class="peek-line" data-name="${esc(plain(r.name))}"><button class="row" data-act="chart-pick" data-id="${r.id}">
+        <span class="lbl">${esc(r.name)}<br><span class="small muted">${esc(new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span></span>
         <span class="val">${r.loaded ? `${fmtKg(r.top.kg)} kg${EXERCISE[r.id] && perDumbbell(EXERCISE[r.id]) ? ' par haltère' : ''} × ${r.top.reps}` : `${Math.round(r.score)}${r.unit === 'sec' ? ' s' : ' rép.'}`}</span>
-      </button>${EXERCISE[r.id] ? exPeek(r.id) : ''}</div>`; }).join('')}</div>` : ''}
-    ${state.log.length ? `<button class="btn soft" data-act="share-card">${icon.upload(18)} Partager mon bilan du mois</button>` : ''}
-    <p class="group-title">Historique</p>
+      </button>${EXERCISE[r.id] ? exPeek(r.id) : ''}</div>`).join('')}</div>`;
+  } else {
+    const links = {};
+    const month = toISO(now).slice(0, 7);
+    log.forEach((l) => { if (l.date.startsWith(month)) links[Number(l.date.slice(8, 10))] ??= state.log.indexOf(l); });
+    body = `
+    ${calendarSection(monthGrid(state.log, now.getFullYear(), now.getMonth(), now), weekStreak(), links)}
+    <p class="group-title">Toutes les séances${log.length ? ` · ${log.length}` : ''}</p>
     ${log.length ? `<div class="list">${log.slice(0, 30).map((l) => `
       <div class="row"><a class="lbl" href="#/journal/${state.log.indexOf(l)}" style="color:inherit;text-decoration:none">${esc(l.name)}<br><span class="small muted">${esc(fmt(l.date))}${l.exercises ? ` · ${plural(totalSets(l), 'série')}${totalVolume(l) ? ` · ${Math.round(totalVolume(l)).toLocaleString('fr-FR')} kg` : ''}` : ''}</span><br><span class="small" style="color:var(--accent-text)">${l.exercises ? 'Voir et modifier' : 'Voir'} ›</span></a>
         <button class="icon-btn" data-act="undo-ask" data-idx="${state.log.indexOf(l)}" aria-label="Supprimer ${esc(l.name)} du ${esc(fmt(l.date))}" style="width:40px;height:40px">${icon.trash(16)}</button></div>`).join('')}</div>`
-      : '<p class="muted">Aucune séance validée pour l’instant. La première est la plus importante !</p>'}
+      : '<p class="muted">Aucune séance validée pour l’instant. La première est la plus importante !</p>'}`;
+  }
+
+  return `
+  <main class="screen with-nav">
+    <div class="topbar"><h1 style="font-size:1.625rem">Progrès</h1></div>
+    <div class="ptabs" role="group" aria-label="Rubriques">
+      ${[['resume', 'Résumé'], ['exos', 'Exercices'], ['histo', 'Historique']].map(([id, l]) => `<button class="chip" data-act="prog-tab" data-t="${id}" aria-pressed="${tab === id}">${l}</button>`).join('')}
+    </div>
+    ${body}
   </main>
   ${tabbar('progres')}`;
 }
@@ -824,6 +843,10 @@ function replaceLiveItem(i, newId, from) {
   L.idx = i + 1;
   L.rest = null;
 }
+
+// Texte sans accents ni majuscules, pour la recherche.
+const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const daysAgo = (iso, now) => Math.floor((now - new Date(iso + 'T00:00')) / 864e5);
 
 const warmupText = (w, ex) => w.map((x) => `${fmtKg(x.kg)} kg × ${x.reps}`).join(', ') + (ex && perDumbbell(ex) ? ' (par haltère)' : '');
 
@@ -1233,7 +1256,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.24.2</b>
+      <b>PushPull · version 1.25.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1563,7 +1586,7 @@ function sheetHtml() {
         <h2 style="font-size:1.375rem">Nouvel objectif</h2>
         <p class="small muted">Choisis un exercice et la charge que tu veux atteindre sur une série. La barre se remplit avec ta meilleure charge.</p>
         <div class="field"><label for="f-goal-ex">Exercice</label>
-          <select id="f-goal-ex" class="input">${opts.map((e) => `<option value="${e.id}">${esc(e.name)}${tracked.has(e.id) ? ' · suivi' : ''}</option>`).join('')}</select></div>
+          <select id="f-goal-ex" class="input">${opts.map((e) => `<option value="${e.id}" ${e.id === sh.exId ? 'selected' : ''}>${esc(e.name)}${tracked.has(e.id) ? ' · suivi' : ''}</option>`).join('')}</select></div>
         <div class="field"><label for="f-goal-kg">Charge visée</label><div class="unit-wrap"><input class="input" id="f-goal-kg" type="text" inputmode="decimal" placeholder="0"><span class="unit">kg</span></div></div>
         <button class="btn" data-act="goal-save">Enregistrer</button>
         <button class="btn soft" data-act="sheet-close">Annuler</button>
@@ -2225,6 +2248,8 @@ const actions = {
     if (route().name === 'bilan') go('#/accueil'); else if (route().name === 'journal') go('#/progres'); else render();
     toast('Séance supprimée');
   },
+  'prog-tab': (el) => { ui.progTab = el.dataset.t; render(); window.scrollTo(0, 0); },
+  'chart-metric': (el) => { ui.chartMetric = el.dataset.m; render(); },
   'chart-range': (el) => { ui.chartRange = el.dataset.r; render(); },
   'weight-add': () => { ui.sheet = { type: 'weight' }; drawOverlay(); },
   'weight-list': () => { ui.sheet = { type: 'weights' }; drawOverlay(); },
@@ -2253,7 +2278,7 @@ const actions = {
     drawOverlay();
     render();
   },
-  'goal-add': () => { ui.sheet = { type: 'goal' }; drawOverlay(); },
+  'goal-add': (el) => { ui.sheet = { type: 'goal', exId: el?.dataset?.id }; drawOverlay(); },
   'goal-save': () => {
     const exId = document.getElementById('f-goal-ex')?.value;
     const target = Math.round((Number(String(document.getElementById('f-goal-kg')?.value || '').replace(',', '.').replace(/[^0-9.]/g, '')) || 0) * 10) / 10;
@@ -2350,7 +2375,7 @@ const actions = {
     finishLive();
   },
   'live-finish-confirm': () => { ui.sheet = null; drawOverlay(); finishLive(); },
-  'chart-pick': (el) => { ui.chartEx = el.dataset.id; render(); app.querySelector('#f-chart')?.scrollIntoView({ block: 'center' }); },
+  'chart-pick': (el) => { ui.progTab = 'exos'; ui.chartEx = el.dataset.id; render(); app.querySelector('#ex-sheet')?.scrollIntoView({ block: 'center' }); },
   readout: (el) => { const out = el.closest('.card')?.querySelector('[data-readout]'); if (out) out.textContent = el.dataset.text; },
   'coach-sync-toggle': () => { state.settings.coachSync = !state.settings.coachSync; persist(); render(); },
   'setting-toggle': (el) => { const k = el.dataset.key; state.settings[k] = state.settings[k] === false; persist(); render(); },
@@ -2571,8 +2596,16 @@ document.addEventListener('click', (e) => {
 // « Consignes » qu'on ouvre : l'animation démarre.
 document.addEventListener('toggle', animate, true);
 
+// Mémorise les blocs dépliés de l'écran Progrès.
+document.addEventListener('toggle', (e) => { const k = e.target.dataset?.fold; if (k) ui.fold = { ...ui.fold, [k]: e.target.open }; }, true);
+
 document.addEventListener('input', (e) => {
   const el = e.target;
+  if (el.matches('[data-rec-search]')) {
+    const q = plain(el.value.trim());
+    app.querySelectorAll('[data-name]').forEach((row) => { row.hidden = !row.dataset.name.includes(q); });
+    return;
+  }
   if (el.matches('[data-builder-name]') && ui.builder) ui.builder.sessions[ui.builder.cur].name = el.value;
   if (el.matches('[data-b-val]') && ui.builder) {
     // Saisie libre ; champ vidé = retour à la suggestion de l'app.
