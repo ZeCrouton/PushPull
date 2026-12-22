@@ -99,7 +99,7 @@ export const STEPS = [
         ${d.jours.length !== r.ideal ? `<button class="btn sm light" style="align-self:flex-start" data-act="apply-reco">Choisir ${r.ideal} jours bien répartis</button>` : ''}
       </div>
       <div class="grid7" role="group" aria-label="Jours d'entraînement">
-        ${WEEKDAYS.map((w, i) => `<button class="day" data-act="toggle-day" data-val="${i}" aria-pressed="${d.jours.includes(i)}">${w.slice(0, 2)}</button>`).join('')}
+        ${WEEKDAYS.map((w, i) => `<button class="day" data-act="toggle-day" data-val="${i}" aria-pressed="${d.jours.includes(i)}" aria-label="${w}">${w.slice(0, 2)}</button>`).join('')}
       </div>
       <p class="small ${d.jours.length > 6 ? '' : 'muted'}" data-days-info>${d.jours.length > 6 ? 'Maximum 6 jours : ton corps progresse pendant le repos.' : `${d.jours.length} séance${d.jours.length > 1 ? 's' : ''} par semaine`}</p>
       <div class="card flat">

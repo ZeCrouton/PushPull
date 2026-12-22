@@ -149,7 +149,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 32px; }
 .row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--surface-2); background: transparent; color: var(--text); text-decoration: none; width: 100%; text-align: left; font-size: 0.9375rem; }
 .row:last-child { border-bottom: 0; }
 .row[hidden] { display: none; }
-.row .lbl { flex: 1; }
+.row .lbl { flex: 1; min-width: 7em; }
 .row .val { color: var(--muted); font-size: 0.875rem; text-align: right; }
 .reason { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--surface-2); }
 .reason:last-child { border-bottom: 0; }
@@ -415,8 +415,9 @@ html[data-style="original"] .peek-line { border-bottom-color: var(--card-line); 
 .ss-notice { display: flex; flex-direction: column; gap: 2px; border-radius: 14px; padding: 12px 14px; background: var(--accent-soft); border: 2px solid var(--accent); }
 
 /* Bouton « un côté fait → l'autre » : impossible à rater */
-.btn-side { position: relative; overflow: hidden; background: linear-gradient(90deg, #E3171B, #FF4B3E, #E3171B); background-size: 200% 100%; animation: side-pulse 1.6s ease-in-out infinite, side-shine 2.4s linear infinite; }
-.btn-side .side-arrow { display: inline-flex; animation: side-nudge 1s ease-in-out infinite; }
+.btn-side { position: relative; overflow: hidden; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 78%, #fff), var(--accent)); background-size: 200% 100%; animation: side-pulse 1.6s ease-in-out infinite, side-shine 2.4s linear infinite; }
+.side-arrow { display: inline-flex; }
+.btn-side .side-arrow { animation: side-nudge 1s ease-in-out infinite; }
 @keyframes side-pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 var(--accent-mid); } 50% { transform: scale(1.025); box-shadow: 0 0 0 10px rgba(227, 23, 27, 0); } }
 @keyframes side-shine { to { background-position: -200% 0; } }
 @keyframes side-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
@@ -438,3 +439,7 @@ a.cal-d { text-decoration: none; color: #fff; }
 /* Lest à enfiler : annoncé avec le nom de l'exercice. */
 .lest-badge { display: flex; align-items: center; gap: 10px; align-self: stretch; padding: 9px 12px; border: 2px solid var(--accent); border-radius: 12px; font-size: 1rem; line-height: 1.25; text-align: left; }
 .lest-ico { flex: none; width: 22px; height: 14px; border-radius: 5px; background: var(--accent); box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px var(--accent-ink); }
+
+/* Séance du jour sur la carte rouge de l'accueil : bouton clair, donc halo clair. */
+.hero .btn-side { animation: today-pulse 1.6s ease-in-out infinite; }
+@keyframes today-pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, .65); } 50% { transform: scale(1.03); box-shadow: 0 0 0 11px rgba(255, 255, 255, .12); } }

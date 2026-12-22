@@ -131,7 +131,7 @@ export const HEALTH_QUESTIONS = [
   'Un médecin t’a-t-il dit de ne faire du sport que sous surveillance médicale ?'
 ];
 
-export const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+export const WEEKDAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 export const WEEKDAYS_SHORT = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 // Jours d'entraînement proposés par défaut selon le nombre de séances.

@@ -186,7 +186,7 @@ export function review(profile, sessions, { mode = 'jour', recent = [], warmup =
       a.exercises.forEach((e) => { loadA[e.muscle] = (loadA[e.muscle] || 0) + e.sets; });
       b.exercises.forEach((e) => { loadB[e.muscle] = (loadB[e.muscle] || 0) + e.sets; });
       const both = Object.keys(loadA).filter((m) => BIG.includes(m) && loadA[m] >= 4 && (loadB[m] || 0) >= 4);
-      if (both.length) pairs.push(`${WEEKDAYS[a.day]} → ${WEEKDAYS[b.day]} : ${both.map(lc).join(', ')}`);
+      if (both.length) pairs.push(`${WEEKDAYS[a.day]} → ${WEEKDAYS[b.day].toLowerCase()} : ${both.map(lc).join(', ')}`);
     }
     if (pairs.length) warn.push({ title: 'Jours consécutifs sur les mêmes muscles', text: `${pairs.join(' ; ')}. Un muscle a besoin d’environ 48 h pour récupérer : décale une séance ou alterne haut / bas du corps.` });
     else if (sessions.length > 1) good.push({ title: 'Récupération respectée', text: 'Aucun gros muscle travaillé lourdement deux jours de suite.' });

@@ -403,7 +403,7 @@ function viewHome() {
         ${s.exercises.slice(0, 3).map((e) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${exLink(e.id)}</span><span class="muted" style="white-space:nowrap">${esc(planLine(e, prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload })).replace(' par haltère', ''))}</span></div>`).join('')}
         ${s.exercises.length > 3 ? `<span class="muted">+ ${plural(s.exercises.length - 3, 'exercice')}</span>` : ''}
       </div>
-      ${isToday ? `<button class="btn" data-act="live-start" data-s="${focus.id}">${icon.play(18)} ${T('start')}</button><a class="btn ghost" href="#/seance/${focus.id}" style="min-height:44px">Voir le détail</a>` : `<a class="btn" href="#/seance/${focus.id}">Voir la séance</a>`}
+      ${isToday ? `<button class="btn${state.live ? '' : ' btn-side'}" data-act="live-start" data-s="${focus.id}"><span class="side-arrow" aria-hidden="true">${icon.play(18)}</span> ${T('start')}</button><a class="btn ghost" href="#/seance/${focus.id}" style="min-height:44px">Voir le détail</a>` : `<a class="btn" href="#/seance/${focus.id}">Voir la séance</a>`}
     </div>
     ${doneToday || state.live ? '' : missedSessions().map((x) => `<a class="btn soft" href="#/seance/${x.id}">Rattraper : ${esc(x.name)} (${WEEKDAYS[x.day].toLowerCase()})</a>`).join('')}
     ${doneToday ? '' : `<a class="btn soft" href="#/creer/jour">${icon.edit(16)} ${dayCustom() ? 'Modifier ma séance du jour' : 'Créer ma propre séance du jour'}</a>`}
@@ -488,6 +488,8 @@ function viewSession(id) {
   const wk = currentWeek();
   const s = planFor(base);
   const doneToday = state.log.some((l) => l.date === todayISO() && l.session === id);
+  const st = sessionForToday();
+  const isToday = st.todays?.id === id && !st.doneToday && !doneToday; // séance du jour, pas encore faite
   return `
   <main class="screen">
     <div class="topbar">
@@ -496,7 +498,7 @@ function viewSession(id) {
       <span class="badge">${icon.clock(14)}&nbsp;≈ ${mins(base)} min</span>
     </div>
     <div style="display:flex;flex-direction:column;gap:6px">
-      <p class="kicker">${id === 'j0' ? 'Aujourd’hui · créée par toi' : `${WEEKDAYS[base.day] || ''} · semaine ${wk.week}${base.custom ? ' · perso' : ''}`}</p>
+      <p class="kicker">${id === 'j0' ? 'Aujourd’hui · créée par toi' : `${isToday ? `Aujourd’hui, ${(WEEKDAYS[base.day] || '').toLowerCase()}` : WEEKDAYS[base.day] || ''} · semaine ${wk.week}${base.custom ? ' · perso' : ''}`}</p>
       <h1 class="title">${esc(base.name)}</h1>
       <p class="small muted">${esc(muscleNames(base.focus))}</p>
     </div>
@@ -563,7 +565,7 @@ function viewSession(id) {
     })()}
     <div class="footer">
       ${doneToday ? `<div class="notice ok" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px"><span><b>Séance validée aujourd’hui.</b> Bravo !</span><button class="btn sm soft" data-act="undo-ask" data-idx="${state.log.findIndex((l) => l.date === todayISO() && l.session === id)}">Supprimer la séance</button></div>` : ''}
-      <button class="btn" data-act="live-start" data-s="${id}">${icon.play(18)} ${state.live?.sessionId === id ? 'Reprendre la séance' : styleId() === 'original' ? 'Démarrer la séance guidée' : T('start')}</button>
+      <button class="btn${isToday && !state.live ? ' btn-side' : ''}" data-act="live-start" data-s="${id}"><span class="side-arrow" aria-hidden="true">${icon.play(18)}</span> ${state.live?.sessionId === id ? 'Reprendre la séance' : styleId() === 'original' ? 'Démarrer la séance guidée' : T('start')}</button>
       ${doneToday ? '' : `<button class="btn ghost" data-act="done" data-s="${id}">Marquer comme faite, sans détail</button>`}
     </div>
   </main>`;
@@ -1192,7 +1194,7 @@ function viewProfile() {
     </div>
     <p class="group-title">Entraînement</p>
     <div class="list">
-      ${row('dispo', 'Jours et durée', `${[...p.jours].sort().map((d) => WEEKDAYS[d]).join(', ')} · ${p.duree} min`)}
+      ${row('dispo', 'Jours et durée', `${[...p.jours].sort().map((d, i) => (i ? WEEKDAYS[d].toLowerCase() : WEEKDAYS[d])).join(', ')} · ${p.duree} min`)}
       ${(() => { const f = frequencyAdvice(p); return f.status === 'ok' ? '' : `<div class="row" style="cursor:default"><span class="lbl small" style="color:var(--warn-text)">${esc(f.text)}</span></div>`; })()}
       ${row('materiel', 'Matériel', gear)}
       <button class="row" data-act="prefs-open"><span class="lbl">Exercices remplacés</span><span class="val">${Object.keys(p.remplacements || {}).length || 'Aucun'}</span>${icon.next(16)}</button>
@@ -1261,7 +1263,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.25.1</b>
+      <b>PushPull · version 1.25.2</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
