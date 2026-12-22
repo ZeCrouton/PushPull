@@ -688,9 +688,23 @@ function viewProgress() {
       </div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
         <span class="small muted">${what}</span>
-        ${prog && prog.gain > 0 ? `<span class="badge accent">${loaded ? '+' + fmtKg(Math.round(prog.gain * 10) / 10) + ' kg' : '+' + Math.round(prog.gain)} depuis le début (${prog.pct} %)</span>` : pts.length > 1 && diff !== 0 ? `<span class="badge">${diff > 0 ? '+' : ''}${loaded ? fmtKg(Math.round(diff * 10) / 10) + ' kg' : Math.round(diff)} sur la période</span>` : ''}
+        ${prog && prog.gain > 0 ? `<span class="badge accent">Record : ${loaded ? '+' + fmtKg(Math.round(prog.gain * 10) / 10) + ' kg' : '+' + Math.round(prog.gain)} depuis le début (${prog.pct} %)</span>` : pts.length > 1 && diff !== 0 ? `<span class="badge">${diff > 0 ? '+' : ''}${loaded ? fmtKg(Math.round(diff * 10) / 10) + ' kg' : Math.round(diff)} sur la période</span>` : ''}
       </div>
       ${chartSvg(pts, { fmt: f, suffix, line: true, label: `Évolution sur ${pts.length} séances, de ${f(first)} à ${f(lastV)}${suffix}` })}
+      ${(() => {
+        const all = entriesFor(state.log, selected).filter((e) => usesKg(ex, e.sets) === loaded && score(ex, e.sets) > 0);
+        if (all.length < 2) return '';
+        const bestSet = (e) => e.sets.reduce((a, b) => (score(ex, [b]) > score(ex, [a]) ? b : a));
+        const last = all[all.length - 1];
+        const record = all.reduce((a, b) => (score(ex, b.sets) > score(ex, a.sets) ? b : a));
+        const txt = (e) => { const s = bestSet(e); return loaded ? `${fmtKg(s.kg)} kg${perDumbbell(ex) ? ' par haltère' : ''} × ${s.reps}` : `${s.reps}${suffix}`; };
+        const under = score(ex, last.sets) < score(ex, record.sets);
+        return `<div class="list">
+          <div class="row"><span class="lbl">Dernière séance<br><span class="small muted">meilleure série</span></span><span class="val">${esc(txt(last))}</span></div>
+          <div class="row"><span class="lbl">Record<br><span class="small muted">meilleure série</span></span><span class="val">${esc(txt(record))}</span></div>
+        </div>
+        <p class="small">${under ? 'La courbe suit ta <b>meilleure série</b> de chaque séance, pas le nombre de séries. Une séance en dessous du record est normale.' : '<b>Ta dernière séance égale ton record. Bravo !</b>'}</p>`;
+      })()}
       <p class="small muted" data-readout aria-live="polite">${pts.length > 1 ? 'Touche un point pour voir sa valeur. Un cercle marque un record, le pointillé la tendance.' : 'Fais cet exercice encore une fois pour voir ta courbe.'}</p>
       ${loaded ? '<p class="small muted">Le max théorique est le poids que tu pourrais sans doute soulever une seule fois. L’app le calcule à partir de tes séries : tu ne l’as pas soulevé et tu n’as pas à l’essayer. Il sert à voir si tu progresses.</p>' : ''}
       <details><summary class="small muted" style="cursor:pointer">Voir les valeurs</summary>
@@ -1219,7 +1233,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.24.1</b>
+      <b>PushPull · version 1.24.2</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
