@@ -2120,28 +2120,21 @@ function quadKick(t) {
   const kn = pol(hip, 270 - a, TH), an = pol(kn, 180 - a, SHIN), hand = [152, 190];
   return man({ sh, hip, knee: kn, ankle: an, toe: pol([0, 0], 180 - a, 1), elbow: joint(sh, hand, 29, 1), hand, rear, front: lest(an, kn) });
 }
-// Couché sur le côté, face à nous : hanche au sol, tête posée sur la main (coude au sol), la jambe du dessus monte.
+// Couché sur le côté : corps en ligne au sol, tête sur le bras du dessous tendu, la jambe du dessus monte.
 function sideRaise(t) {
-  const hip = [118, 181], sh = [70, 165], top = add(hip, [0, -5]), a = lerp(1, 38, t), k = pol(top, a, TH), ankle = pol(k, a, SHIN);
-  const low = add(hip, [2, 5]), k2 = pol(low, -1.5, TH), an2 = pol(k2, -1.5, SHIN), head = [50, 147];
-  const eye = (y) => dot([head[0] + 3, y], 1.7, FRAME);
+  const sh = [80, 176], hip = [131, 180], a = lerp(1, 36, t), top = add(hip, [0, -4]), k = pol(top, a, TH), ankle = pol(k, a, SHIN);
+  const low = add(hip, [1, 4]), k2 = pol(low, -1.5, TH), head = [54, 173], waist = mix(sh, hip, .58);
+  const on = (d) => [head[0] + 11.6 * Math.cos(Math.PI + d), head[1] + 11.6 * Math.sin(Math.PI + d)].join(' ');
   LEGS.push([dist(top, k), dist(k, ankle)]);
-  return floor(118, 108)
-    // Bras du dessous : coude au sol, la main soutient la tête.
-    + limb(sh, 7.5, [50, 191], 5.5, FAR) + limb([50, 191], 5.5, [34, 156], 3.8, FAR) + dot([35, 154], 5.5, FAR)
-    // Jambe du dessous, posée au sol.
-    + limb(low, 9.5, k2, 6.5, FAR) + limb(k2, 6, an2, 3.8, FAR) + limb(an2, 4.6, add(an2, [5, -10]), 3.4, FAR)
-    + limb(sh, 14, mix(sh, hip, .55), 10.5, SHIRT) + limb(mix(sh, hip, .55), 10.5, hip, 13, SHIRT) + limb(mix(sh, hip, .76), 11.5, hip, 13.2, SHORTS)
-    // Tête posée de profil couché, visage vers nous.
-    + limb(head, 6, sh, 7, SKIN) + dot(head, 12, SKIN) + eye(head[1] - 4.5) + eye(head[1] + 3.5)
-    + line([[head[0] + 8, head[1] - 2.5], [head[0] + 8, head[1] + 2]], FRAME, 1.8)
-    + `<path d="M${head[0]} ${head[1] - 12}a12 12 0 0 0 0 24q-5-12 0-24z" fill="${SHORTS}"/>`
-    + limb(top, 10.5, k, 7, SKIN) + limb(k, 6.5, ankle, 3.8, SKIN) + limb(top, 10.8, mix(top, k, .55), 9, SHORTS)
-    + limb(ankle, 4.6, pol(ankle, a - 60, 11), 3.4, SHOE) + limb(add(hip, [-3, -10]), 6.5, pol(add(hip, [-1, -9]), a, 15), 3.5, RED)
-    + lest(ankle, k)
-    // Bras du dessus : la main posée au sol devant la poitrine.
-    + limb(sh, 8.4, [92, 164], 6.6, BG) + limb([92, 164], 6.6, [97, 191], 5, BG)
-    + limb(sh, 7, [92, 164], 5.2, SKIN) + limb([92, 164], 5.4, [97, 191], 3.8, SKIN) + limb(sh, 7.6, mix(sh, [92, 164], .5), 6.2, SHIRT) + dot([97, 191], 5, SKIN);
+  return floor(124, 106)
+    + arm(add(sh, [-1, 4]), [51, 189], [23, 190], true)
+    + leg(low, k2, pol(k2, -1.5, SHIN), [.5, .85], true)
+    + limb(add(head, [7, 1]), 5.5, sh, 6.5, SKIN) + dot(head, 11.5, SKIN)
+    + `<path d="M${on(-1.7)}A11.6 11.6 0 0 1 ${on(1.7)}Q${head[0] - 3} ${head[1]} ${on(-1.7)}z" fill="${SHORTS}"/>`
+    + limb(sh, 13, waist, 9, SHIRT) + limb(waist, 9, hip, 11, SHIRT) + limb(mix(waist, hip, .7), 10, hip, 11.2, SHORTS)
+    + leg(top, k, ankle, pol([0, 0], a - 65, 1), false)
+    + limb(add(hip, [-3, -9]), 6.5, pol(add(hip, [-1, -8]), a, 15), 3.5, RED) + lest(ankle, k)
+    + arm(add(sh, [2, -3]), [106, 170], [98, 192], false);
 }
 
 // Sur le dos, bassin levé : les talons glissent vers les fesses.
