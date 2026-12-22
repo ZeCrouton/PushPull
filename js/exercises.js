@@ -290,11 +290,11 @@ export const EXERCISES = [
     ['Charnière sous l’aisselle', 'Ramène le bras contre les côtes', 'Retiens le retour, puis change de côté']),
   X('pap_leg_curl', 'Flexion jambe au papillon', 'ischios', [], ['papillon'], 'i', 1, ['genoux'],
     ['Allongé sur le ventre, appareil derrière le genou', 'Ramène le talon vers la fesse', 'Retiens le retour, puis change de jambe']),
-  X('lest_kickback', 'Coup de pied arrière à quatre pattes', 'fessiers', [], ['lests'], 'i', 1, ['poignets'],
+  X('lest_kickback', 'Coup de pied arrière à quatre pattes (lests)', 'fessiers', [], ['lests'], 'i', 1, ['poignets'],
     ['Lests aux chevilles, dos plat', 'Pousse le talon vers le plafond, genou plié', 'Change de jambe sans cambrer']),
-  X('lest_abduction', 'Jambe sur le côté, allongé', 'fessiers', [], ['lests'], 'i', 1, ['hanches'],
+  X('lest_abduction', 'Jambe sur le côté, allongé (lests)', 'fessiers', [], ['lests'], 'i', 1, ['hanches'],
     ['Couché sur le côté, corps aligné', 'Monte la jambe du dessus, tendue', 'Redescends lentement, puis change de côté']),
-  X('lest_releve', 'Levée de jambes allongé', 'abdos', [], ['lests'], 'i', 2, ['dos'],
+  X('lest_releve', 'Levée de jambes allongé (lests)', 'abdos', [], ['lests'], 'i', 2, ['dos'],
     ['Bas du dos plaqué au sol', 'Monte les jambes ensemble', 'Descends lentement sans cambrer']),
   X('disque_curl', 'Leg curl glissé', 'ischios', ['fessiers'], ['disques_glisse'], 'i', 2, [],
     ['Sur le dos, talons sur les disques', 'Bassin levé, ramène les talons', 'Repousse lentement']),
@@ -385,6 +385,12 @@ for (const e of EXERCISES) {
 }
 
 export const EXERCISE = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
+
+// Lest à enfiler avant de commencer (ou null) : annoncé partout où l'exercice est présenté.
+export const lestOf = (id) => {
+  const eq = EXERCISE[id]?.eq || [];
+  return eq.includes('lests') ? 'Lests aux chevilles' : eq.includes('gilet_leste') ? 'Gilet ou ceinture de lest' : null;
+};
 
 // Exercices faits d'un côté puis de l'autre (mêmes répétitions de chaque côté) : le membre à nommer.
 export const UNILATERAL = {

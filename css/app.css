@@ -434,3 +434,7 @@ html[data-style] .fold-body > .group-title:first-child { display: none; }
 .stat-set { font-size: 1.0625rem !important; }
 a.cal-d { text-decoration: none; color: #fff; }
 .peek-line[hidden] { display: none; }
+
+/* Lest à enfiler : annoncé avec le nom de l'exercice. */
+.lest-badge { display: flex; align-items: center; gap: 10px; align-self: stretch; padding: 9px 12px; border: 2px solid var(--accent); border-radius: 12px; font-size: 1rem; line-height: 1.25; text-align: left; }
+.lest-ico { flex: none; width: 22px; height: 14px; border-radius: 5px; background: var(--accent); box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px var(--accent-ink); }

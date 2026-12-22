@@ -3,7 +3,7 @@
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
 import { generate, healthMode, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, targetSets, hasGear, BLOCK_WEEKS } from './engine.js';
 import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, oneDumbbell, dbNote, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg, fatigue } from './progress.js';
-import { EXERCISE, EXERCISES, UNILATERAL, sidesOf } from './exercises.js';
+import { EXERCISE, EXERCISES, UNILATERAL, sidesOf, lestOf } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
 import { coachTips, tipOfDay, recommendedDays, frequencyAdvice } from './coach.js';
@@ -27,6 +27,7 @@ const ui = { sheet: null, toast: null, toastTimer: null, dismissed: new Set() };
 const exLink = (id, label = EXERCISE[id]?.name || id) => (EXERCISE[id] ? `<button type="button" class="ex-link" data-act="ex-preview" data-id="${id}">${esc(label)}</button>` : esc(label));
 // Bouton à côté d'une ligne qui a déjà sa propre action.
 const exPeek = (id) => `<button type="button" class="icon-btn ex-peek" data-act="ex-preview" data-id="${id}" aria-label="Voir le mouvement : ${esc(EXERCISE[id].name)}">${icon.play(14)}</button>`;
+const lestBadge = (id) => (lestOf(id) ? `<span class="lest-badge"><span class="lest-ico" aria-hidden="true"></span><span>À mettre : <b>${lestOf(id)}</b></span></span>` : '');
 const exDemo = (id) => `<div class="demo" data-anim="${id}" data-label="${esc(EXERCISE[id].name)}"></div>`;
 
 function previewHtml() {
@@ -36,6 +37,7 @@ function previewHtml() {
   <div class="sheet-bg" data-act="preview-close">
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(ex.name)}" data-stop>
       <h2 style="font-size:1.375rem">${esc(ex.name)}</h2>
+      ${lestBadge(ui.preview)}
       ${exDemo(ui.preview)}
       <ul class="cues">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
       <button class="btn soft" data-act="preview-close">Fermer</button>
@@ -538,6 +540,7 @@ function viewSession(id) {
           <span class="ex-num">${lb.num}</span>
           <div style="flex:1;display:flex;flex-direction:column;gap:6px">
             <span class="ex-name">${exLink(e.id)}</span>
+            ${lestBadge(e.id)}
             <div class="ex-meta">
               <span class="badge accent">${esc(MUSCLE[e.muscle].label)}</span>
               ${ex.s.slice(0, 2).map((m) => `<span class="badge">${esc(MUSCLE[m].label)}</span>`).join('')}
@@ -941,7 +944,7 @@ function liveWork(L) {
       </div>`;
 
   const main = sides && half === 0
-    ? `<button class="btn btn-set btn-side" data-act="live-side"><span class="side-arrow" aria-hidden="true">${icon.next(22)}</span> ${sides[0]} fait → passe ${sides[1].startsWith('Bras') ? 'au' : 'à la'} ${sides[1].toLowerCase()}</button>`
+    ? `<button class="btn btn-set btn-side" data-act="live-side"><span class="side-arrow" aria-hidden="true">${icon.next(22)}</span> ${sides[0]} ${sides[0].startsWith('Bras') ? 'fait' : 'faite'} → passe ${sides[1].startsWith('Bras') ? 'au' : 'à la'} ${sides[1].toLowerCase()}</button>`
     : set
     ? `<button class="btn btn-set" data-act="live-check" data-j="${j}">${icon.check(20)} ${item.ss && partner && !lastOfAll ? (chainNext >= 0 ? `Série faite → enchaîne ${isFirstOfPair ? 'B' : 'A'}` : `Série faite → repos ${restLabel(item.rest)}`) : T('setDone')}</button>`
     : isLast
@@ -952,7 +955,7 @@ function liveWork(L) {
   <main class="screen live">
     ${liveTopbar(L)}
     ${sides ? `<div role="status" style="background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--head);text-transform:uppercase;letter-spacing:.08em"><b style="font-size:1.375rem">${sides[half]}</b><span style="font-size:1rem;font-weight:700">Côté ${half + 1} / 2</span></div>
-    <span class="small" style="margin-top:-6px">${half === 0 ? `Fais tes répétitions <b>${sides[0].toLowerCase()}</b>, puis passe au <b>${sides[1].toLowerCase()}</b> pour le même nombre.` : `Même nombre de répétitions, cette fois <b>${sides[1].toLowerCase()}</b>.`}</span>` : ''}
+    <span class="small" style="margin-top:-6px">${half === 0 ? `Fais tes répétitions <b>${sides[0].toLowerCase()}</b>, puis passe ${sides[1].startsWith('Bras') ? 'au' : 'à la'} <b>${sides[1].toLowerCase()}</b> pour le même nombre.` : `Même nombre de répétitions, cette fois <b>${sides[1].toLowerCase()}</b>.`}</span>` : ''}
     ${item.ss && partner && set ? ssFrame() + ssBanner(L, grp, L.idx, { tour: ssTour, total: item.log.length, link: chainNext >= 0 ? 'chain' : 'rest', msg: ssMsg() }) : ''}
     <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
       <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
@@ -961,6 +964,7 @@ function liveWork(L) {
       </div>
       ${EXERCISE[item.id] ? `<button type="button" class="ex-thumb" data-act="ex-preview" data-id="${item.id}" aria-label="Agrandir le mouvement : ${esc(ex.name)}">${exDemo(item.id)}</button>` : ''}
     </div>
+    ${set ? lestBadge(item.id) : ''}
 
     ${set ? `
     <div class="card flat set-card">
@@ -1030,6 +1034,7 @@ function liveRest(L) {
     <div class="card flat nx${ssAgain ? ' ss-next' : ''}">
       <span class="nx-tag ${nextItem === item || ssAgain ? 'same' : 'new'}">${ssAgain ? 'Tour suivant du superset' : nextItem === item ? 'Même exercice' : 'Nouvel exercice'}</span>
       <b class="nx-name">${exLink(nextItem.id)}</b>
+      ${lestBadge(nextItem.id)}
       ${sidesOf(nextItem.id) ? `<span class="small">${sidesOf(nextItem.id)[0]}, puis ${sidesOf(nextItem.id)[1].toLowerCase()}</span>` : ''}
       <b class="nx-set">${ssAgain ? 'Tour' : T('set')} ${j + 1} sur ${nextItem.log.length}</b>
       <span class="nx-dots" aria-hidden="true">${nextItem.log.map((x, k) => (x.done ? '●' : k === j ? '◉' : '○')).join(' ')}</span>
