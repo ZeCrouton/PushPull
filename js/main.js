@@ -401,7 +401,7 @@ function viewHome() {
         <p class="small muted" style="margin-top:6px">${esc(muscleNames(focus.focus.filter((m) => m !== 'abdos' && m !== 'lombaires').slice(0, 4)))}</p>
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;font-size:0.875rem">
-        ${s.exercises.slice(0, 3).map((e) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${exLink(e.id)}</span><span class="muted" style="white-space:nowrap">${esc(planLine(e, prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload })).replace(' par haltère', ''))}</span></div>`).join('')}
+        ${s.exercises.slice(0, 3).map((e) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${exLink(e.id)}</span><span class="muted" style="white-space:nowrap">${esc(planLine(e, prescribe(e, state.log, { profile: state.profile, rir: s.rir, deload: s.deload })).replace(/ par haltère| \(un seul haltère\)| rép\./g, '').replace(/(\d) à (\d+)(?= à | s|$)/, '$1–$2').replace(' à ', ' · '))}</span></div>`).join('')}
         ${s.exercises.length > 3 ? `<span class="muted">+ ${plural(s.exercises.length - 3, 'exercice')}</span>` : ''}
       </div>
       ${isToday ? `<button class="btn${state.live ? '' : ' btn-side'}" data-act="live-start" data-s="${focus.id}"><span class="side-arrow" aria-hidden="true">${icon.play(18)}</span> ${T('start')}</button><a class="btn ghost" href="#/seance/${focus.id}" style="min-height:44px">Voir le détail</a>` : `<a class="btn" href="#/seance/${focus.id}">Voir la séance</a>`}
@@ -556,6 +556,7 @@ function viewSession(id) {
           <span class="presc">${esc(planLine(e, plan))}</span>
           <span class="small muted">${e.ss ? (lb.first ? 'pas de repos, enchaîne' : 'repos après chaque tour,') : 'repos'} ${e.ss && lb.first ? '' : e.rest >= 120 ? `${Math.floor(e.rest / 60)} min${e.rest % 60 ? ` ${e.rest % 60}` : ''}` : `${e.rest} s`}</span>
         </div>
+        ${goalLine(e, plan) ? `<b class="small" style="color:var(--accent-text)">${esc(goalLine(e, plan))}</b>` : ''}
         ${plan.warmup.length && state.settings.warmup !== false ? `<span class="small"><b>Échauffement avant tes ${e.sets} séries :</b> ${warmupText(plan.warmup, ex)}</span>` : ''}
         ${new Set(s.exercises.map((x) => x.rir ?? s.rir)).size > 1 ? `<span class="small">Garde <b>${e.rir ?? s.rir}</b> rép. en réserve</span>` : ''}
         <span class="small muted">${esc(plan.text)}</span>
@@ -856,10 +857,21 @@ const daysAgo = (iso, now) => Math.floor((now - new Date(iso + 'T00:00')) / 864e
 
 const warmupText = (w, ex) => w.map((x) => `${fmtKg(x.kg)} kg × ${x.reps}`).join(', ') + (ex && perDumbbell(ex) ? ' (par haltère)' : '');
 
-// Consigne lisible : « 3 × 8 rép. à 24 kg par haltère ».
+// Fourchette de travail : « 6 à 10 » (un seul nombre si l'utilisateur a fixé ses répétitions).
+const repRange = (item, plan) => (plan?.fixed || item.min === item.max ? String(plan?.fixed ? plan.reps : item.min) : `${item.min} à ${item.max}`);
+
+// Objectif du jour dans la fourchette : « Vise 9 rép. aujourd'hui · 8 la dernière fois » (vide si les répétitions sont fixes).
+function goalLine(item, plan) {
+  if (plan.fixed || (item.min === item.max && plan.reps === item.min)) return '';
+  const u = item.unit === 'sec' ? 's' : 'rép.';
+  const why = plan.last != null && !plan.edited ? ` · ${plan.last} la dernière fois` : plan.up && plan.kg !== '' && !plan.edited ? ' · la charge monte' : '';
+  return `Vise ${plan.reps} ${u} aujourd’hui${why}`;
+}
+
+// Consigne lisible : « 3 × 6 à 10 rép. à 24 kg par haltère ».
 function planLine(item, plan) {
   const ex = EXERCISE[item.id];
-  const what = `${item.sets} × ${plan.reps}${item.unit === 'sec' ? ' s' : ' rép.'}`;
+  const what = `${item.sets} × ${repRange(item, plan)}${item.unit === 'sec' ? ' s' : ' rép.'}`;
   return plan.kg !== '' ? `${what} à ${fmtKg(plan.kg)} kg${perDumbbell(ex) ? ' par haltère' : oneDumbbell(ex) ? ' (un seul haltère)' : ''}` : what;
 }
 
@@ -901,7 +913,7 @@ function liveWork(L) {
   const set = item.log[j];
   const isLast = L.idx === L.items.length - 1;
   const sec = item.unit === 'sec';
-  const range = `${item.min === item.max ? item.min : `${item.min}–${item.max}`}${sec ? ' s' : ''}`;
+  const range = `${repRange(item, item.plan)}${sec ? ' s' : ' rép.'}`;
   const started = item.log.some((x) => x.done);
   // Superset : exercice enchaîné sans repos avec son partenaire, un repos après chaque tour.
   const grp = item.ss ? groupOf(L, L.idx) : [];
@@ -973,8 +985,9 @@ function liveWork(L) {
     <div class="card flat set-card">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
         <b style="font-family:var(--head);font-size:1.25rem">${T('set')} ${j + 1} sur ${item.log.length}</b>
-        <span class="small muted">fourchette ${range}</span>
+        <span class="small muted">${range}</span>
       </div>
+      ${goalLine(item, item.plan) ? `<b class="small" style="text-align:center;color:var(--accent-text)">${esc(goalLine(item, item.plan))}</b>` : ''}
       ${loaded ? stepper('kg', 'load-step', perDumbbell(ex) ? 'kg PAR HALTÈRE' : oneDumbbell(ex) ? 'kg (un seul haltère)' : 'kg', set.kg.replace('.', ','), `Diminuer la charge de ${fmtKg(item.plan.step)} kg`, `Augmenter la charge de ${fmtKg(item.plan.step)} kg`) : ''}
       ${stepper('reps', 'reps-step', sec ? 'secondes' : sides ? `répétitions par ${UNILATERAL[item.id]}` : 'répétitions', set.reps, sec ? '5 secondes de moins' : 'Une répétition de moins', sec ? '5 secondes de plus' : 'Une répétition de plus')}
       ${loaded && perDumbbell(ex) ? `<span class="db-total" data-db-total>${set.kg ? `2 haltères de ${esc(String(set.kg).replace('.', ','))} kg = ${fmtKg(Number(set.kg) * 2)} kg au total` : '2 haltères : indique le poids d’UN haltère'}</span>` : ''}
@@ -1042,6 +1055,7 @@ function liveRest(L) {
       <b class="nx-set">${ssAgain ? 'Tour' : T('set')} ${j + 1} sur ${nextItem.log.length}</b>
       <span class="nx-dots" aria-hidden="true">${nextItem.log.map((x, k) => (x.done ? '●' : k === j ? '◉' : '○')).join(' ')}</span>
       <b class="nx-load">${esc(setLabel(nextItem, nextItem.log[j]))}</b>
+      ${goalLine(nextItem, nextItem.plan) ? `<span class="small muted">Fourchette : ${repRange(nextItem, nextItem.plan)}${nextItem.unit === 'sec' ? ' s' : ' rép.'}</span>` : ''}
       <span class="nx-after">${restAfter(L, nextItem, j)}</span>
     </div>` : ''}
     ${last >= 0 ? `
@@ -1264,7 +1278,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.27.0</b>
+      <b>PushPull · version 1.28.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>

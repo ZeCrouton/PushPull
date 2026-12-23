@@ -202,9 +202,10 @@ export function prescribe(item, log, { profile, rir: sessionRir = 2, deload = fa
       } else {
         const gain = last.feel === 'facile' ? 2 : 1;
         out.kg = top; out.reps = Math.min(ceiling, Math.max(item.min, minReps + gain));
+        if (out.reps > minReps) out.last = minReps;
         out.text = minReps >= item.max && bigJump
-          ? `Le prochain saut (${fmtKg(next)} kg) est gros : gagne d'abord des répétitions, vise ${out.reps}.`
-          : `Même charge que la dernière fois. Tu as fait ${minReps} ${unitWord} au plus dur : vise ${out.reps}.`;
+          ? `Le prochain saut (${fmtKg(next)} kg) est gros : gagne d'abord des répétitions, jusqu'à ${ceiling}.`
+          : `Même charge que la dernière fois. Dès que tu fais ${ceiling} ${unitWord} à toutes les séries, la charge monte.`;
       }
     }
   } else if (loaded) {
@@ -227,7 +228,8 @@ export function prescribe(item, log, { profile, rir: sessionRir = 2, deload = fa
         if (item.unit === 'sec') out.reps = item.max + 5;
       } else {
         out.reps = deload ? item.min : Math.min(item.max, Math.max(item.min, minReps + (item.unit === 'sec' ? 5 : 1)));
-        out.text = deload ? 'Semaine légère : sans forcer.' : `La dernière fois : ${minReps} ${unitWord} au plus dur. Vise ${out.reps}.`;
+        if (!deload && out.reps > minReps) out.last = minReps;
+        out.text = deload ? 'Semaine légère : sans forcer.' : `Gagne un peu à chaque séance, jusqu'à ${item.max} ${unitWord} à toutes les séries.`;
       }
     } else {
       out.text = gearOf(ex).includes('elastiques')
@@ -241,11 +243,12 @@ export function prescribe(item, log, { profile, rir: sessionRir = 2, deload = fa
   if (cap && out.kg !== '' && out.kg > cap) {
     out.kg = cap;
     out.reps = item.max;
+    delete out.last;
     out.text = `Ton matériel (${CAP_LABEL[gearOf(ex).find((id) => CAP_LABEL[id])] || 'matériel'}) va jusqu'à ${fmtKg(cap)} kg : vise le haut de la fourchette, ralentis la descente (3 s) et marque une pause en bas.`;
     out.capped = true;
   }
   // Réglages choisis par l'utilisateur dans ses séances : ils priment sur la suggestion.
-  if (item.reps) out.reps = item.reps;
+  if (item.reps) { out.reps = item.reps; out.fixed = true; delete out.last; }
   if (loaded && item.kg) out.kg = item.kg;
   if (item.reps || (loaded && item.kg)) { out.text = 'Réglage choisi dans ta séance.'; out.up = false; out.capped = false; }
   out.warmup = warmupFor(item, out.kg);
