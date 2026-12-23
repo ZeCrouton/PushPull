@@ -1,12 +1,13 @@
 // Contrôles de non-régression du moteur : node tests/invariants.mjs
 // Vérifie sur ~1000 profils que le programme respecte tout ce que l'utilisateur a déclaré.
-import { generate, alternatives, hasGear, context } from '../js/engine.js';
-import { EXERCISE } from '../js/exercises.js';
+import { generate, alternatives, hasGear, gearSet, context } from '../js/engine.js';
+import { EXERCISE, BAND_TWIN } from '../js/exercises.js';
 import { EQUIPMENT_PRESETS, ZONES, MULTI_BENCH } from '../js/data.js';
 import { prescribe, gearCap, hasLoad } from '../js/progress.js';
 import { setPlates, reachable } from '../js/plates.js';
 
 const P = Object.fromEntries(EQUIPMENT_PRESETS.map((p) => [p.id, p.items]));
+P.tirage = MULTI_BENCH.concat(['halteres', 'barre', 'elastiques']);
 P.multi = MULTI_BENCH.concat(['halteres', 'barre']);
 const ALLM = { pecs: 1, dos: 1, epaules: 1, biceps: 1, triceps: 1, avantbras: 0, abdos: 1, lombaires: 1, fessiers: 1, quadris: 1, ischios: 1, mollets: 1 };
 const DAYS = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
@@ -43,12 +44,15 @@ function profiles() {
   return out;
 }
 
-for (const { key, p } of profiles()) {
+// Les mêmes profils « banc multifonction », avec une poulie limitée au tirage vertical et des élastiques.
+const base = profiles();
+const tirage = base.filter((x) => x.key.includes('/multi/')).map(({ key, p }) => ({ key: `${key}/tirage`, p: { ...p, materiel: P.tirage, poulieType: 'tirage' } }));
+for (const { key, p } of [...base, ...tirage]) {
   count++;
   setPlates(p.disques);
   const ctx = context(p);
   const g = generate(p);
-  const gear = new Set(p.materiel);
+  const gear = gearSet(p);
   const zones = new Set(p.zones);
   const chosen = new Set(Object.keys(p.muscles).filter((m) => p.muscles[m] > 0));
   for (const s of g.sessions) {
@@ -104,6 +108,18 @@ for (const { key, p } of profiles()) {
       if (all.includes(first.id)) fail(key, `remplacement ${first.id} → ${alt.id} ignoré`);
       if (!all.includes(alt.id)) fail(key, `remplaçant ${alt.id} absent`);
     }
+  }
+}
+// Poulie limitée au tirage vertical : aucun autre exercice à la poulie, et l'équivalent élastique arrive en premier.
+{
+  const p = { niveau: 'intermediaire', objectif: 'muscle', jours: [0, 2, 4], duree: 60, age: 40, poids: 80, muscles: ALLM, musclesMode: 'all', zones: [], exclus: [], sante: [], materiel: P.tirage, poulieType: 'tirage', remplacements: { roulette: 'crunch_poulie' } };
+  const gear = gearSet(p);
+  const left = Object.values(EXERCISE).filter((e) => e.eq.length === 1 && e.eq[0] === 'poulie' && hasGear(e, gear)).map((e) => e.id);
+  if (left.join() !== 'tirage_vertical') fail('poulie tirage', `reste ${left.join()}`);
+  if (generate(p).sessions.some((s) => s.exercises.some((e) => e.id === 'crunch_poulie'))) fail('poulie tirage', 'crunch_poulie au programme');
+  for (const [a, b] of Object.entries(BAND_TWIN)) {
+    const got = alternatives(p, { id: a, muscle: EXERCISE[a].m }, { exercises: [] })[0]?.id;
+    if (got !== b) fail('équivalent élastique', `${a} → ${got} au lieu de ${b}`);
   }
 }
 setPlates([]);

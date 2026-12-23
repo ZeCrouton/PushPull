@@ -1,9 +1,9 @@
 // PushPull : démarrage, navigation et écrans.
 
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
-import { generate, healthMode, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, targetSets, hasGear, BLOCK_WEEKS } from './engine.js';
+import { generate, healthMode, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, targetSets, hasGear, gearSet, BLOCK_WEEKS } from './engine.js';
 import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, oneDumbbell, dbNote, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg, fatigue } from './progress.js';
-import { EXERCISE, EXERCISES, UNILATERAL, sidesOf, lestOf } from './exercises.js';
+import { EXERCISE, EXERCISES, UNILATERAL, sidesOf, lestOf, BAND_TWIN } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
 import { coachTips, tipOfDay, recommendedDays, frequencyAdvice } from './coach.js';
@@ -1263,7 +1263,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.25.3</b>
+      <b>PushPull · version 1.26.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1547,7 +1547,7 @@ function sheetHtml() {
         <p class="small muted">${sh.always ? 'Retenu pour tes prochaines séances aussi.' : 'Ton programme ne change pas.'} Les séries déjà validées sont conservées.</p>` : ''}
         ${alts.length ? `<div class="list">${alts.map((a) => `
           <div class="peek-line"><button class="row" data-act="swap-pick" data-id="${a.id}">
-            <span class="lbl">${esc(a.name)}<br><span class="small muted">${a.t === 'c' ? 'Polyarticulaire' : 'Isolation'}${a.eq.length ? ' · ' + a.eq.map((q) => q.split('|').map((g) => EQUIPMENT.find((x) => x.id === g)?.label.toLowerCase()).join(' ou ')).join(', ') : ' · sans matériel'}</span></span>
+            <span class="lbl">${esc(a.name)}<br><span class="small muted">${!other && BAND_TWIN[item.id] === a.id ? '<b>Même mouvement, à l’élastique</b> · ' : ''}${a.t === 'c' ? 'Polyarticulaire' : 'Isolation'}${a.eq.length ? ' · ' + a.eq.map((q) => q.split('|').map((g) => EQUIPMENT.find((x) => x.id === g)?.label.toLowerCase()).join(' ou ')).join(', ') : ' · sans matériel'}</span></span>
           </button>${exPeek(a.id)}</div>`).join('')}</div>` : other && !sh.muscle ? '' : '<p class="muted">Aucune alternative possible avec ton matériel.</p>'}
         ${sh.live ? `<button class="btn soft" data-act="swap-other">${other ? 'Retour aux exercices du même muscle' : 'Travailler un autre muscle'}</button>` : ''}
         <button class="btn soft" data-act="sheet-close">Annuler</button>
@@ -1584,7 +1584,7 @@ function sheetHtml() {
     </div>`;
   }
   if (sh.type === 'goal') {
-    const gear = new Set(state.profile.materiel || []);
+    const gear = gearSet(state.profile);
     const opts = EXERCISES.filter((e) => hasLoad(e) && hasGear(e, gear)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     const tracked = new Set(bests(state.log).map((r) => r.id));
     return `

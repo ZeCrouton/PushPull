@@ -2,7 +2,7 @@
 // Même profil en entrée = même programme en sortie.
 
 import { MUSCLES, MUSCLE, GOAL, LEVEL, ZONES, BALANCE, EQUIPMENT } from './data.js';
-import { EXERCISES, EXERCISE } from './exercises.js';
+import { EXERCISES, EXERCISE, BAND_TWIN } from './exercises.js';
 import { hasLoad } from './progress.js';
 
 const ALL = MUSCLES.map((m) => m.id);
@@ -103,7 +103,7 @@ export function context(p) {
   else if (age >= 65 || joints) rir = Math.max(rir, 2);
   return {
     p, age, prudent, joints, maxDiff, rir,
-    gear: new Set(p.materiel || []),
+    gear: gearSet(p),
     zones: new Set(p.zones || []),
     exclus: new Set(p.exclus || []),
     blocked: capacityBlocks(p),
@@ -112,8 +112,15 @@ export function context(p) {
   };
 }
 
+// Matériel de l'utilisateur. Une poulie limitée au tirage vertical (banc multifonction) ne compte que pour cet exercice.
+export function gearSet(p) {
+  const gear = new Set(p.materiel || []);
+  if (p.poulieType === 'tirage' && gear.delete('poulie')) gear.add('poulie_tirage');
+  return gear;
+}
+
 export function hasGear(ex, gear) {
-  return ex.eq.every((req) => req.split('|').some((g) => gear.has(g)));
+  return ex.eq.every((req) => req.split('|').some((g) => gear.has(g) || (g === 'poulie' && ex.id === 'tirage_vertical' && gear.has('poulie_tirage'))));
 }
 
 function blockedByZone(ex, zones) {
@@ -602,7 +609,9 @@ export function forWeek(session, week, baseRir, { duree = 0 } = {}) {
 export function alternatives(profile, item, session) {
   const ctx = context(profile);
   const used = new Set(session.exercises.map((e) => e.id));
-  return candidates(item.muscle, ctx, { keepEasier: true }).filter((e) => !used.has(e.id));
+  const twin = BAND_TWIN[item.id];
+  return candidates(item.muscle, ctx, { keepEasier: true }).filter((e) => !used.has(e.id))
+    .sort((a, b) => (b.id === twin) - (a.id === twin));
 }
 
 // Exercices d'un autre muscle, au choix de l'utilisateur (pour aujourd'hui seulement).

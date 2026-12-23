@@ -148,6 +148,8 @@ export const EXERCISES = [
     ['Pas de balancier', 'Enroule le bassin', 'Descends lentement']),
   X('crunch_poulie', 'Crunch à la poulie', 'abdos', [], ['poulie'], 'i', 2, ['nuque'],
     ['À genoux, corde près de la tête', 'Enroule le buste', 'Les hanches ne bougent pas']),
+  X('crunch_elastique', 'Crunch à genoux à l’élastique', 'abdos', [], ['elastiques'], 'i', 1, ['nuque'],
+    ['Élastique fixé en hauteur, mains près de la tête', 'À genoux, enroule le buste', 'Les hanches ne bougent pas']),
   X('pallof', 'Pallof press', 'abdos', [], ['poulie|elastiques|landmine'], 'i', 1, [],
     ['Debout de profil', 'Pousse les mains devant toi', 'Résiste à la rotation']),
 
@@ -190,6 +192,8 @@ export const EXERCISES = [
     ['Pieds proches des fesses', 'Monte le bassin', 'Serre les fessiers en haut']),
   X('kick_poulie', 'Kickback fessier à la poulie', 'fessiers', [], ['poulie'], 'i', 1, [],
     ['Sangle à la cheville', 'Jambe vers l’arrière', 'Le dos ne cambre pas']),
+  X('kick_elastique', 'Kickback fessier à l’élastique', 'fessiers', [], ['elastiques'], 'i', 1, [],
+    ['Élastique fixé en bas, à la cheville', 'Jambe vers l’arrière', 'Le dos ne cambre pas']),
   X('abduction_elastique', 'Abduction à l’élastique', 'fessiers', [], ['elastiques|mini_bandes'], 'i', 1, [],
     ['Élastique au-dessus des genoux', 'Écarte les genoux', 'Garde la tension']),
   X('abduction_machine', 'Abduction à la machine', 'fessiers', [], ['machines'], 'i', 1, [],
@@ -348,8 +352,9 @@ const PATTERNS = {
   charniere: ['sdt_roumain_barre', 'sdt_roumain_halt', 'sdt', 'swing_kb'],
   flexion: ['leg_curl', 'leg_curl_elastique', 'pont_1jambe', 'pont_ischios_sol', 'leg_curl_swiss', 'leg_curl_trx', 'pap_leg_curl', 'disque_curl'],
   thrust: ['hip_thrust_barre', 'hip_thrust_halt', 'pont_fessier', 'ballon_pont'],
-  abduction: ['abduction_elastique', 'abduction_machine', 'kick_poulie', 'marche_laterale', 'lest_kickback', 'lest_abduction'],
-  roue: ['roulette', 'roulette_genoux']
+  abduction: ['abduction_elastique', 'abduction_machine', 'kick_poulie', 'kick_elastique', 'marche_laterale', 'lest_kickback', 'lest_abduction'],
+  roue: ['roulette', 'roulette_genoux'],
+  crunch_haut: ['crunch_poulie', 'crunch_elastique']
 };
 // Variantes de dépannage, utiles surtout sans matériel.
 const FALLBACKS = ['rowing_table', 'ytw', 'dips_chaise', 'curl_serviette', 'squat_pdc', 'pont_ischios_sol', 'chaise'];
@@ -367,11 +372,11 @@ const PRIORITY = [
   'elev_lat', 'elev_lat_poulie', 'face_pull', 'oiseau', 'elev_lat_elastique', 'face_pull_elastique', 'ytw', 'ext_ecarte', 'elev_front_disque',
   'squat_barre', 'presse', 'squat_goblet', 'fentes_bulgares', 'squat_smith', 'fentes', 'sdt_trap', 'step_up', 'squat_elastique', 'disque_fente', 'bosu_squat', 'squat_pdc', 'box_jump', 'leg_ext', 'chaise',
   'sdt_roumain_barre', 'sdt_roumain_halt', 'sdt', 'leg_curl', 'leg_curl_swiss', 'pont_1jambe', 'leg_curl_trx', 'disque_curl', 'leg_curl_elastique', 'pap_leg_curl', 'pont_ischios_sol',
-  'hip_thrust_barre', 'hip_thrust_halt', 'swing_kb', 'abduction_machine', 'kick_poulie', 'abduction_elastique', 'pont_fessier', 'marche_laterale', 'pont_mini_bande', 'ballon_pont', 'lest_abduction', 'lest_kickback',
+  'hip_thrust_barre', 'hip_thrust_halt', 'swing_kb', 'abduction_machine', 'kick_poulie', 'abduction_elastique', 'kick_elastique', 'pont_fessier', 'marche_laterale', 'pont_mini_bande', 'ballon_pont', 'lest_abduction', 'lest_kickback',
   'dc_serre', 'dips_triceps', 'pompes_serrees', 'dips_banc', 'dips_chaise', 'ext_poulie', 'barre_front', 'ext_nuque', 'kickback', 'ext_triceps_trx', 'ext_elastique', 'barre_triceps',
   'curl_barre', 'curl_halteres', 'curl_incline', 'curl_poulie', 'curl_marteau', 'curl_pupitre', 'curl_kb', 'curl_trx', 'curl_elastique', 'ext_curl', 'pap_curl', 'curl_serviette',
   'mollets_presse', 'mollets_smith', 'mollets_assis', 'mollets_halt', 'mollets_debout',
-  'roulette', 'roulette_genoux', 'releve_jambes', 'releve_genoux_chaise', 'crunch_poulie', 'pallof', 'dead_bug', 'gainage', 'crunch_swiss', 'crunch', 'gainage_lat',
+  'roulette', 'roulette_genoux', 'releve_jambes', 'releve_genoux_chaise', 'crunch_poulie', 'crunch_elastique', 'pallof', 'dead_bug', 'gainage', 'crunch_swiss', 'crunch', 'gainage_lat',
   'extension_lombaires', 'bird_dog', 'superman',
   'farmer', 'curl_poignets', 'suspension', 'pince_serrage'
 ];
@@ -386,6 +391,13 @@ for (const e of EXERCISES) {
 
 export const EXERCISE = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
 
+// Même mouvement, poulie remplacée par un élastique : proposé en premier au remplacement.
+export const BAND_TWIN = {
+  crunch_poulie: 'crunch_elastique', kick_poulie: 'kick_elastique', ecarte_poulie: 'ecarte_elastique',
+  tirage_vertical: 'tirage_vertical_elastique', rowing_poulie: 'tirage_elastique', elev_lat_poulie: 'elev_lat_elastique',
+  face_pull: 'face_pull_elastique', curl_poulie: 'curl_elastique', ext_poulie: 'ext_elastique'
+};
+
 // Lest à enfiler avant de commencer (ou null) : annoncé partout où l'exercice est présenté.
 export const lestOf = (id) => {
   const eq = EXERCISE[id]?.eq || [];
@@ -396,7 +408,7 @@ export const lestOf = (id) => {
 export const UNILATERAL = {
   rowing_haltere: 'bras', rowing_kb: 'bras', kickback: 'bras', elev_lat_poulie: 'bras', landmine_press: 'bras',
   pap_curl: 'bras', pap_flanc: 'bras', ext_curl: 'bras', pince_serrage: 'main',
-  fentes: 'jambe', fentes_bulgares: 'jambe', step_up: 'jambe', disque_fente: 'jambe', kick_poulie: 'jambe',
+  fentes: 'jambe', fentes_bulgares: 'jambe', step_up: 'jambe', disque_fente: 'jambe', kick_poulie: 'jambe', kick_elastique: 'jambe',
   mollets_halt: 'jambe', pap_leg_curl: 'jambe', lest_kickback: 'jambe', lest_abduction: 'jambe'
 };
 const SIDES = { bras: ['Bras droit', 'Bras gauche'], jambe: ['Jambe droite', 'Jambe gauche'], main: ['Main droite', 'Main gauche'] };

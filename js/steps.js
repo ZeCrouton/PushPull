@@ -133,6 +133,12 @@ export const STEPS = [
         </div>`;
       const stackField = (id, field, label, max) => (d.materiel.includes(id) ? num(field, label, d[field], 'kg', 5, max) : '');
       const moduleMax = [stackField('poulie', 'poulieMax', 'Poulie : charge max', 300), stackField('leg_ext_curl', 'legMax', 'Leg ext. / curl : charge max', 300), stackField('butterfly', 'butterflyMax', 'Butterfly : charge max', 300)].join('');
+      const pulleyType = d.materiel.includes('poulie') ? `
+        <div class="field">
+          <span class="small" style="font-weight:600">Que permet ta poulie ?</span>
+          <div class="chips">${[['', 'Tous les exercices'], ['tirage', 'Tirage vertical assis seulement']].map(([v, l]) => `<button class="chip" data-act="pick" data-key="poulieType" data-val="${v}" aria-pressed="${(d.poulieType || '') === v}">${l}</button>`).join('')}</div>
+          ${d.poulieType === 'tirage' ? `<p class="small muted">${d.materiel.includes('elastiques') ? 'Les autres exercices à la poulie sont remplacés par leur version à l’élastique ou un autre exercice.' : 'Les autres exercices à la poulie ne seront plus proposés. Si tu as des élastiques, coche-les : ils les remplacent très bien.'}</p>` : ''}
+        </div>` : '';
       return `
       <p class="small muted" style="font-weight:600">Point de départ</p>
       <div class="chips">
@@ -150,6 +156,7 @@ export const STEPS = [
       <div style="border-left:3px solid var(--accent);padding-left:12px;display:flex;flex-direction:column;gap:8px">
         <p class="small muted">Modules de ton banc · décoche ceux qu’il n’a pas</p>
         <div class="grid2">${MULTI_BENCH.map((id) => toggle(EQUIPMENT.find((e) => e.id === id))).join('')}</div>
+        ${pulleyType}
         ${moduleMax ? `<div class="grid2">${moduleMax}</div><p class="small muted" style="margin-top:-6px">Facultatif : la pile la plus lourde de chaque module. L’app ne proposera jamais plus.</p>` : ''}
         ${plateBlock}
       </div>` : ''}` : ''}
@@ -160,6 +167,7 @@ export const STEPS = [
           ${EQUIPMENT.filter((e) => e.g === g.id && !(hideModules && MULTI_BENCH.includes(e.id))).map(toggle).join('')}
         </div>
         ${g.id === 'machines' && (hideModules ? ['machines', 'presse'] : ['poulie', 'machines', 'presse', 'leg_ext_curl', 'butterfly']).some((id) => d.materiel.includes(id)) ? `
+        ${hideModules ? '' : pulleyType}
         <div class="grid2">
           ${hideModules ? '' : moduleMax}
           ${stackField('machines', 'machinesMax', 'Machines guidées : charge max', 400)}

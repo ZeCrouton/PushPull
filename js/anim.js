@@ -1607,11 +1607,11 @@ function chairRaise(t) {
   return abs({ sh, hip, knee, ankle: pol(knee, lerp(-90, -96, t), 37), elbow: [103, 95], hand: [132, 95], back,
     front: rod([[84, 101], [126, 101]], 8, PAD) + dot([132, 93], 4, METAL), farLeg: [-6, -4] });
 }
-function cableCrunch(t) {
+function cableCrunch(t, band) {
   const knee = [106, 188], ankle = [66, 186], hip = [100, 147], a = lerp(74, 6, t), sh = pol(hip, a, 52);
   const u = unit(sh, hip), f = [u[1], -u[0]], hand = add(add(sh, u, -16), f, 12), elbow = add(add(sh, u, 12), f, 23), top = [196, 8];
   return abs({ sh, hip, knee, ankle, toe: [-1, .2], hand, elbow, back: rod([[208, 194], [208, 8], top]),
-    front: line([top, hand], METAL, 1.8) + dot(top, 5, METAL) + handle(hand), farLeg: [-6, -3] });
+    front: line([top, hand], band ? BAND : METAL, band ? 3.5 : 1.8) + dot(top, 5, METAL) + handle(hand), farLeg: [-6, -3] });
 }
 // Sur le dos, jambes tendues qui montent ensemble.
 function legRaise(t) {
@@ -1713,7 +1713,8 @@ const DEMOS = [
   ['dead_bug', 'Dead bug', deadBug],
   ['crunch', 'Crunch', crunch],
   ['releve_jambes', 'Relevé de jambes suspendu', hangRaise],
-  ['crunch_poulie', 'Crunch à la poulie', cableCrunch],
+  ['crunch_poulie', 'Crunch à la poulie', (t) => cableCrunch(t)],
+  ['crunch_elastique', 'Crunch à genoux à l’élastique', (t) => cableCrunch(t, true)],
   ['pallof', 'Pallof press (vu de dessus)', pallof],
   ['roulette_genoux', 'Roulette à abdos à genoux', rolloutKnees],
   ['roulette', 'Roulette à abdos debout', rolloutStanding],
@@ -2058,10 +2059,10 @@ function swing(t) {
   const ankle = [106, 188], hip = mix([80, 128], [104, 108], t), sh = mix(pol([80, 128], 27, 52), [104, 56], t), deg = lerp(-36, 88, t), a = armAt(sh, deg);
   return man({ sh, hip, ankle, ...a, front: dot(pol(a.hand, deg - 90, 11), 11, PAD, `stroke="${METAL}" stroke-width="2.5"`) + dot(a.hand, 4.5, SKIN), farLeg: [-6, -3] });
 }
-function kickback(t) {
+function kickback(t, band) {
   const hip = [104, 108], sh = pol(hip, 78, 52), deg = lerp(8, -42, t), ankle = pol(hip, deg - 90, 80.5);
   return man({ sh, hip, ankle, toe: pol([0, 0], deg, 1), elbow: [133, 79], hand: [152, 88], rear: [knee(add(hip, [-3, -1]), [108, 188]), [108, 188]],
-    back: rod([[156, 82], [156, 194]]) + rod([[196, 194], [196, 176]]), front: line([[196, 184], ankle], METAL, 1.8) + dot([196, 184], 5, METAL) + dot(ankle, 4.5, METAL) });
+    back: rod([[156, 82], [156, 194]]) + rod([[196, 194], [196, 176]]), front: line([[196, 184], ankle], band ? BAND : METAL, band ? 3.5 : 1.8) + dot([196, 184], 5, METAL) + dot(ankle, 4.5, METAL) });
 }
 
 /* ---------- Ponts et hip thrust ---------- */
@@ -2235,7 +2236,8 @@ const DEMOS = [
   demo('hip_thrust_barre', 'Hip thrust barre', 'fessiers', (t) => hipThrust(t, 'barre')),
   demo('hip_thrust_halt', 'Hip thrust haltère', 'fessiers', (t) => hipThrust(t)),
   demo('pont_fessier', 'Pont fessier au sol', 'fessiers', (t) => bridge(t)),
-  demo('kick_poulie', 'Kickback fessier à la poulie', 'fessiers', kickback),
+  demo('kick_poulie', 'Kickback fessier à la poulie', 'fessiers', (t) => kickback(t)),
+  demo('kick_elastique', 'Kickback fessier à l’élastique', 'fessiers', (t) => kickback(t, true)),
   demo('abduction_elastique', 'Abduction à l’élastique', 'fessiers', (t) => abduction(t)),
   demo('abduction_machine', 'Abduction à la machine', 'fessiers', (t) => abduction(t, true)),
   demo('swing_kb', 'Kettlebell swing', 'fessiers', swing),

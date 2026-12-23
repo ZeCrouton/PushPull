@@ -18,6 +18,7 @@ export const DEFAULT_PROFILE = {
   halteresMax: '',
   kettlebellMax: '',
   poulieMax: '',
+  poulieType: '',
   machinesMax: '',
   presseMax: '',
   legMax: '',
