@@ -378,10 +378,10 @@ html[data-style="original"] .peek-line { border-bottom-color: var(--card-line); 
 @keyframes ss-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .ss-banner { border-radius: 18px; overflow: hidden; color: var(--accent-ink); background: repeating-linear-gradient(-45deg, #E3171B 0 16px, #A80F13 16px 32px); box-shadow: 0 0 0 2px #fff, 0 6px 22px var(--accent-mid); display: flex; flex-direction: column; gap: 10px; padding: 14px; }
 .ss-banner.done { background: var(--ok, #2E9E5B); box-shadow: none; padding: 12px 14px; }
-.ss-top { display: flex; align-items: center; gap: 10px; font-family: var(--head); text-transform: uppercase; }
+.ss-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--head); text-transform: uppercase; }
 .ss-bolt { font-size: 2.25rem; line-height: 1; }
-.ss-title { font-size: 2rem; letter-spacing: .1em; text-shadow: 0 2px 0 rgba(0, 0, 0, .45); flex: 1; }
-.ss-tour { background: #0F1012; color: #fff; border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 1rem; white-space: nowrap; }
+.ss-title { font-size: min(2rem, 6vw); letter-spacing: .04em; text-shadow: 0 2px 0 rgba(0, 0, 0, .45); flex: 1; }
+.ss-tour { background: #0F1012; color: #fff; border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 1rem; white-space: nowrap; margin-left: auto; }
 .ss-pair { display: flex; align-items: stretch; gap: 6px; }
 .ss-slot { flex: 1; min-width: 0; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; background: rgba(0, 0, 0, .55); color: #fff; opacity: .65; }
 .ss-slot b { font-family: var(--head); font-size: 2rem; line-height: 1; }
