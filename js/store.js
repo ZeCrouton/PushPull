@@ -1,6 +1,7 @@
 // Stockage local : tout reste sur l'appareil, aucun compte, aucun serveur.
 
 import { setPlates } from './plates.js';
+import { setOwned } from './gear.js';
 
 const KEY = 'pushpull.v1';
 
@@ -19,6 +20,10 @@ export const DEFAULT_PROFILE = {
   kettlebellMax: '',
   poulieMax: '',
   poulieType: '',
+  bancType: '',
+  supportsType: '',
+  legType: '',
+  elastiquesType: '',
   machinesMax: '',
   presseMax: '',
   legMax: '',
@@ -44,6 +49,7 @@ export function load() {
     if (!raw) return fresh();
     const data = JSON.parse(raw);
     setPlates((data.profile || {}).disques);
+    setOwned(data.profile || {});
     return { ...fresh(), ...data, profile: { ...DEFAULT_PROFILE, ...(data.profile || {}) }, settings: { ...fresh().settings, ...(data.settings || {}) } };
   } catch {
     return fresh();
@@ -54,6 +60,7 @@ export function save(state) {
   try {
     const { profile, program, startDate, settings, log, weights, goals, onboarded, live, customDay, customWeek } = state;
     setPlates(profile.disques);
+    setOwned(profile);
     localStorage.setItem(KEY, JSON.stringify({ profile, program, startDate, settings, log, weights, goals, onboarded, live, customDay, customWeek }));
     return true;
   } catch {

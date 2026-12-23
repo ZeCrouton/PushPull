@@ -1,9 +1,10 @@
 // Contrôles de non-régression du moteur : node tests/invariants.mjs
 // Vérifie sur ~1000 profils que le programme respecte tout ce que l'utilisateur a déclaré.
-import { generate, alternatives, hasGear, gearSet, context } from '../js/engine.js';
+import { generate, alternatives, hasGear, gearSet, context, prescription } from '../js/engine.js';
 import { EXERCISE, BAND_TWIN } from '../js/exercises.js';
 import { EQUIPMENT_PRESETS, ZONES, MULTI_BENCH } from '../js/data.js';
-import { prescribe, gearCap, hasLoad } from '../js/progress.js';
+import { GEAR_LIMITS } from '../js/gear.js';
+import { gearOf, prescribe, gearCap, hasLoad, usesKg, perDumbbell, oneDumbbell } from '../js/progress.js';
 import { setPlates, reachable } from '../js/plates.js';
 
 const P = Object.fromEntries(EQUIPMENT_PRESETS.map((p) => [p.id, p.items]));
@@ -71,7 +72,7 @@ for (const { key, p } of [...base, ...tirage]) {
       const plan = prescribe(e, [], { profile: p, rir: g.rir, deload: false });
       const cap = gearCap(ex, p);
       if (cap && plan.kg > cap) fail(key, `${e.id} ${plan.kg} kg > plafond ${cap}`);
-      if (hasLoad(ex) && plan.kg && p.disques.length && ['barre', 'barre_ez', 'trap_bar', 'smith', 'landmine'].some((x) => ex.eq.join('|').includes(x)) && !ex.eq.join('|').startsWith('halteres')) {
+      if (hasLoad(ex) && plan.kg && p.disques.length && ['barre', 'barre_ez', 'trap_bar', 'smith', 'landmine'].some((x) => gearOf(ex).includes(x)) && gearOf(ex)[0] !== 'halteres') {
         const bars = [20, 10, 5];
         if (!bars.some((b) => reachable(b).includes(plan.kg))) fail(key, `${e.id} ${plan.kg} kg impossible avec les disques`);
       }
@@ -121,6 +122,28 @@ for (const { key, p } of [...base, ...tirage]) {
     const got = alternatives(p, { id: a, muscle: EXERCISE[a].m }, { exercises: [] })[0]?.id;
     if (got !== b) fail('équivalent élastique', `${a} → ${got} au lieu de ${b}`);
   }
+}
+// Matériel réel : la consigne doit correspondre à ce que l'utilisateur a vraiment en main.
+{
+  const base = { niveau: 'intermediaire', objectif: 'muscle', jours: [0, 2, 4], duree: 60, age: 40, sexe: 'h', poids: 80, muscles: ALLM, musclesMode: 'all', zones: [], exclus: [], sante: [], remplacements: {} };
+  const plan = (id, extra) => { const p = { ...base, ...extra }; context(p); return prescribe(prescription(EXERCISE[id], 3, EXERCISE[id].m, context(p)), [], { profile: p }); };
+  const want = (name, ok) => { if (!ok) fail('matériel réel', name); };
+  want('pallof élastique sans kg', plan('pallof', { materiel: ['elastiques'] }).kg === '' && plan('pallof', { materiel: ['elastiques'] }).text.includes('élastique'));
+  want('pallof élastique, poulie limitée', plan('pallof', { materiel: ['poulie', 'elastiques'], poulieType: 'tirage' }).kg === '');
+  want('pallof à la poulie : en kg', plan('pallof', { materiel: ['poulie', 'elastiques'] }).kg > 0);
+  want('lombaires au banc : sans kg', !(context({ ...base, materiel: ['banc_lombaires'] }), hasLoad(EXERCISE.extension_lombaires)));
+  want('plafond du module jambes seul', (context({ ...base, materiel: ['leg_ext_curl'] }), gearCap(EXERCISE.leg_ext, { legMax: 20 })) === 20);
+  want('pupitre à la barre : pas « par haltère »', !(context({ ...base, materiel: ['pupitre', 'barre', 'halteres'] }), perDumbbell(EXERCISE.curl_pupitre)));
+  want('goblet kettlebell : pas « haltère »', !(context({ ...base, materiel: ['kettlebell'] }), oneDumbbell(EXERCISE.squat_goblet)));
+  want('historique en kg conservé', usesKg(EXERCISE.pallof, [{ kg: 10, reps: 12 }]));
+  // Chaque limite écarte bien ses exercices, et rien d'autre.
+  for (const [g, l] of Object.entries(GEAR_LIMITS)) for (const [v] of l.options) {
+    const gear = gearSet({ materiel: [g, 'barre', 'halteres'].concat(g === 'elastiques' || g === 'poulie' || g === 'leg_ext_curl' ? [] : ['banc']), [l.field]: v });
+    for (const id of l.not[v] || []) { want(`${id} inconnu`, EXERCISE[id]); want(`${id} proposé malgré ${g}/${v}`, !hasGear(EXERCISE[id], gear)); }
+  }
+  // Remplacer : jamais de liste vide, sauf manque réel de matériel.
+  const mine = { ...base, materiel: ['barre', 'banc', 'supports_barre', 'halteres', 'poulie', 'leg_ext_curl', 'elastiques'], poulieType: 'tirage' };
+  for (const e of Object.values(EXERCISE)) if (hasGear(e, gearSet(mine)) && !alternatives(mine, { id: e.id, muscle: e.m }, { exercises: [{ id: e.id }] }).length) fail('remplacer', `${e.id} sans alternative`);
 }
 setPlates([]);
 console.log(`${count} profils contrôlés, ${fails.length} échec(s)`);

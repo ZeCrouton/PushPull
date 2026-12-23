@@ -2,7 +2,8 @@
 
 import { load, save, reset, exportData, parseImport, DEFAULT_PROFILE } from './store.js';
 import { generate, healthMode, weekInfo, forWeek, alternatives, alternativesFor, swap, addPref, targetSets, hasGear, gearSet, BLOCK_WEEKS } from './engine.js';
-import { increment, hasLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, oneDumbbell, dbNote, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg, fatigue } from './progress.js';
+import { ownedEq } from './gear.js';
+import { increment, hasLoad, canLoad, usesKg, lastPerf, prescribe, warmupFor, perDumbbell, oneDumbbell, dbNote, roundLoad, stepLoad, formatSets, recordsOf, bests, totalVolume, totalSets, weeklySets, entriesFor, score, fmtKg, fatigue } from './progress.js';
 import { EXERCISE, EXERCISES, UNILATERAL, sidesOf, lestOf, BAND_TWIN } from './exercises.js';
 import { CARDIO, MULTI_BENCH, MUSCLE, MUSCLES, GOAL, LEVEL, ZONES, EQUIPMENT_PRESETS, WEEKDAYS, WEEKDAYS_SHORT, DEFAULT_DAYS, ACCENTS, EQUIPMENT } from './data.js';
 import { STEPS, STEP, muscleLevel } from './steps.js';
@@ -626,7 +627,7 @@ function viewLogEntry(i) {
     ${l.exercises?.length ? '<p class="small muted">Pour corriger, touche un chiffre. C’est enregistré tout de suite.</p>' : '<p class="muted">Séance marquée comme faite, sans détail : il n’y a rien à modifier.</p>'}
     ${(l.exercises || []).map((x, e) => {
       const ex = EXERCISE[x.id];
-      const loaded = ex && hasLoad(ex);
+      const loaded = ex && (hasLoad(ex) || usesKg(ex, x.sets));
       return `
       <article class="ex" style="gap:8px">
         <span class="ex-name">${exLink(x.id)}</span>
@@ -1153,7 +1154,7 @@ function viewSummary() {
       <span class="small muted">${entry.feel === 'facile' ? 'Noté : la prochaine fois, on vise plus de répétitions.' : entry.feel === 'dur' ? 'Noté : la prochaine fois, on garde les mêmes charges avant de monter.' : entry.feel === 'ok' ? 'Noté : on continue comme ça.' : 'Ta réponse ajuste ta prochaine séance.'}</span>
     </div>
     <p class="group-title">Détail</p>
-    <div class="list">${entry.exercises.map((e) => `<div class="row"><span class="lbl">${exLink(e.id)}</span><span class="val">${esc(formatSets(e.sets, hasLoad(EXERCISE[e.id]), e.unit, EXERCISE[e.id]))}</span></div>`).join('')}</div>
+    <div class="list">${entry.exercises.map((e) => `<div class="row"><span class="lbl">${exLink(e.id)}</span><span class="val">${esc(formatSets(e.sets, canLoad(EXERCISE[e.id]), e.unit, EXERCISE[e.id]))}</span></div>`).join('')}</div>
     <div class="grow"></div>
     <div class="footer">
       ${state.settings.coachSync ? `<a class="btn" href="${coachLink(entry)}">Envoyer à NVZ coach</a>` : ''}
@@ -1197,7 +1198,7 @@ function viewProfile() {
       ${row('dispo', 'Jours et durée', `${[...p.jours].sort().map((d, i) => (i ? WEEKDAYS[d].toLowerCase() : WEEKDAYS[d])).join(', ')} · ${p.duree} min`)}
       ${(() => { const f = frequencyAdvice(p); return f.status === 'ok' ? '' : `<div class="row" style="cursor:default"><span class="lbl small" style="color:var(--warn-text)">${esc(f.text)}</span></div>`; })()}
       ${row('materiel', 'Matériel', gear)}
-      <button class="row" data-act="prefs-open"><span class="lbl">Exercices remplacés</span><span class="val">${Object.keys(p.remplacements || {}).length || 'Aucun'}</span>${icon.next(16)}</button>
+      <button class="row" data-act="prefs-open"><span class="lbl">Exercices remplacés ou écartés</span><span class="val">${Object.keys(p.remplacements || {}).length + p.exclus.length || 'Aucun'}</span>${icon.next(16)}</button>
       <div class="row"><span class="lbl">Découpage</span><span class="val">${esc(prog()?.split || '—')}</span></div>
     </div>
     <p class="group-title">Santé</p>
@@ -1263,7 +1264,7 @@ function viewSettings() {
     <input type="file" accept="application/json,.json" data-import-input hidden>
     <p class="group-title">À propos</p>
     <div class="card flat" style="gap:6px">
-      <b>PushPull · version 1.26.0</b>
+      <b>PushPull · version 1.27.0</b>
       <span class="small muted">100 % gratuit, sans compte, sans publicité. Tes données restent sur ton appareil.</span>
       <span class="small muted">PushPull donne des conseils d’entraînement généraux et ne remplace pas l’avis d’un médecin ou d’un coach diplômé.</span>
     </div>
@@ -1547,9 +1548,10 @@ function sheetHtml() {
         <p class="small muted">${sh.always ? 'Retenu pour tes prochaines séances aussi.' : 'Ton programme ne change pas.'} Les séries déjà validées sont conservées.</p>` : ''}
         ${alts.length ? `<div class="list">${alts.map((a) => `
           <div class="peek-line"><button class="row" data-act="swap-pick" data-id="${a.id}">
-            <span class="lbl">${esc(a.name)}<br><span class="small muted">${!other && BAND_TWIN[item.id] === a.id ? '<b>Même mouvement, à l’élastique</b> · ' : ''}${a.t === 'c' ? 'Polyarticulaire' : 'Isolation'}${a.eq.length ? ' · ' + a.eq.map((q) => q.split('|').map((g) => EQUIPMENT.find((x) => x.id === g)?.label.toLowerCase()).join(' ou ')).join(', ') : ' · sans matériel'}</span></span>
+            <span class="lbl">${esc(a.name)}<br><span class="small muted">${!other && BAND_TWIN[item.id] === a.id ? '<b>Même mouvement, à l’élastique</b> · ' : ''}${a.t === 'c' ? 'Polyarticulaire' : 'Isolation'}${a.eq.length ? ' · ' + ownedEq(a).map((q) => q.map((g) => EQUIPMENT.find((x) => x.id === g)?.label.toLowerCase()).join(' ou ')).join(', ') : ' · sans matériel'}</span></span>
           </button>${exPeek(a.id)}</div>`).join('')}</div>` : other && !sh.muscle ? '' : '<p class="muted">Aucune alternative possible avec ton matériel.</p>'}
         ${sh.live ? `<button class="btn soft" data-act="swap-other">${other ? 'Retour aux exercices du même muscle' : 'Travailler un autre muscle'}</button>` : ''}
+        ${other || state.profile.exclus.includes(item.id) ? '' : '<button class="btn soft" data-act="swap-exclude">Infaisable chez moi : ne plus me le proposer</button>'}
         <button class="btn soft" data-act="sheet-close">Annuler</button>
       </div>
     </div>`;
@@ -1669,6 +1671,10 @@ function sheetHtml() {
           <div class="row"><span class="lbl">${exLink(from)}<br><span class="small muted">→ ${exLink(to)}</span></span>
           <button class="btn sm soft" data-act="pref-reset" data-id="${from}">Rétablir</button></div>`).join('')}</div>
         <button class="btn soft" data-act="pref-reset-all">Tout rétablir</button>` : '<p class="muted">Aucun pour l’instant. Utilise « Remplacer » dans une séance.</p>'}
+        ${state.profile.exclus.length ? `<h3 style="font-size:1.0625rem">Exercices infaisables chez toi</h3>
+        <div class="list">${state.profile.exclus.filter((id) => EXERCISE[id]).map((id) => `
+          <div class="row"><span class="lbl">${exLink(id)}</span>
+          <button class="btn sm soft" data-act="exclude-undo" data-id="${id}">Proposer à nouveau</button></div>`).join('')}</div>` : ''}
         <button class="btn soft" data-act="sheet-close">Fermer</button>
       </div>
     </div>`;
@@ -2052,6 +2058,18 @@ const actions = {
     render();
     toast('Exercice prévu remis');
   },
+  // Exercice infaisable avec son matériel : écarté partout. En séance (ou séance perso), on choisit ensuite le remplaçant.
+  'swap-exclude': () => {
+    const sh = ui.sheet;
+    const item = sh.live ? state.live.items[sh.i] : sessionById(sh.s).exercises[sh.i];
+    const stay = sh.live || customPlan(sh.s);
+    state.profile.exclus = [...new Set([...state.profile.exclus, item.id])];
+    regenerate();
+    if (!stay) ui.sheet = null;
+    render();
+    toast(stay ? 'Il ne sera plus proposé. Choisis son remplaçant.' : 'Il ne sera plus proposé, ton programme est réajusté');
+  },
+  'exclude-undo': (el) => { state.profile.exclus = state.profile.exclus.filter((x) => x !== el.dataset.id); regenerate(); render(); toast('Exercice de nouveau proposé'); },
   'swap-other': () => { ui.sheet.other = !ui.sheet.other; ui.sheet.muscle = null; drawOverlay(); },
   'swap-muscle': (el) => { ui.sheet.muscle = el.dataset.m; drawOverlay(); },
   'swap-scope': (el) => { ui.sheet.always = el.dataset.val === 'always'; drawOverlay(); },

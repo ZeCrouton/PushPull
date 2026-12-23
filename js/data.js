@@ -50,7 +50,7 @@ export const EQUIPMENT = [
   { id: 'banc_lombaires', g: 'supports', label: 'Banc à lombaires', sub: 'Extension à 45°' },
   { id: 'step', g: 'supports', label: 'Step / box', sub: 'Caisse ou marche stable' },
   { id: 'landmine', g: 'supports', label: 'Landmine', sub: 'Support de barre au sol' },
-  { id: 'poulie', g: 'machines', label: 'Poulie', sub: 'Haute et basse' },
+  { id: 'poulie', g: 'machines', label: 'Poulie', sub: 'Haute, basse ou tirage' },
   { id: 'machines', g: 'machines', label: 'Machines guidées', sub: 'Pec deck, leg curl…' },
   { id: 'smith', g: 'machines', label: 'Smith machine', sub: 'Barre guidée' },
   { id: 'leg_ext_curl', g: 'machines', label: 'Leg extension / leg curl', sub: 'Module de banc ou machine' },

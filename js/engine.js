@@ -3,7 +3,10 @@
 
 import { MUSCLES, MUSCLE, GOAL, LEVEL, ZONES, BALANCE, EQUIPMENT } from './data.js';
 import { EXERCISES, EXERCISE, BAND_TWIN } from './exercises.js';
-import { hasLoad } from './progress.js';
+import { hasLoad, gearOf } from './progress.js';
+import { gearSet, hasGear, setOwned } from './gear.js';
+
+export { gearSet, hasGear };
 
 const ALL = MUSCLES.map((m) => m.id);
 const BIG = ['quadris', 'fessiers', 'ischios', 'pecs', 'dos', 'epaules'];
@@ -90,6 +93,7 @@ export function healthMode(p) {
 }
 
 export function context(p) {
+  setOwned(p);
   const mode = healthMode(p);
   const prudent = mode === 'prudent';
   const joints = mode === 'articulations';
@@ -110,17 +114,6 @@ export function context(p) {
     goal: GOAL[p.objectif] ? p.objectif : 'muscle',
     level: LEVEL[p.niveau] ? p.niveau : 'debutant'
   };
-}
-
-// Matériel de l'utilisateur. Une poulie limitée au tirage vertical (banc multifonction) ne compte que pour cet exercice.
-export function gearSet(p) {
-  const gear = new Set(p.materiel || []);
-  if (p.poulieType === 'tirage' && gear.delete('poulie')) gear.add('poulie_tirage');
-  return gear;
-}
-
-export function hasGear(ex, gear) {
-  return ex.eq.every((req) => req.split('|').some((g) => gear.has(g) || (g === 'poulie' && ex.id === 'tirage_vertical' && gear.has('poulie_tirage'))));
 }
 
 function blockedByZone(ex, zones) {
@@ -448,7 +441,7 @@ export function prescription(ex, sets, muscle, ctx, { secondary = false } = {}) 
   }
   // Élastique ou poids du corps facile : pas de séries de 4 à 6, la résistance ne le permet pas.
   if (ex.u !== 'sec' && !hasLoad(ex) && !HARD_BW.includes(ex.id)) {
-    const elastic = ex.eq.some((r) => r.split('|').includes('elastiques'));
+    const elastic = gearOf(ex).includes('elastiques');
     if (elastic || ex.d === 1) [min, max] = [Math.max(min, 10), Math.max(max, 15)];
   }
   const own = EX_REPS[ex.id];

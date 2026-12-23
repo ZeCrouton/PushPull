@@ -16,7 +16,7 @@ const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 
 // Les exercices déconseillés (zones sensibles, niveau) restent visibles mais signalés.
 export function catalog(profile) {
   const ctx = context(profile);
-  return EXERCISES.filter((e) => hasGear(e, ctx.gear)).map((e) => ({
+  return EXERCISES.filter((e) => hasGear(e, ctx.gear) && !ctx.exclus.has(e.id)).map((e) => ({
     ...e,
     zone: e.no.some((z) => ctx.zones.has(z)),
     hard: e.d > ctx.maxDiff

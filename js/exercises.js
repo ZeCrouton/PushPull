@@ -158,7 +158,7 @@ export const EXERCISES = [
     ['À quatre pattes, dos plat', 'Tends bras et jambe opposés', 'Garde le bassin immobile']),
   X('superman', 'Superman', 'lombaires', ['fessiers'], [], 'i', 1, ['dos', 'nuque'],
     ['Allongé sur le ventre', 'Décolle bras et jambes', 'Regard vers le sol']),
-  X('extension_lombaires', 'Extension lombaires au banc', 'lombaires', ['fessiers', 'ischios'], ['banc_lombaires|machines|chaise_romaine'], 'i', 1, ['dos'],
+  X('extension_lombaires', 'Extension lombaires au banc', 'lombaires', ['fessiers', 'ischios'], ['banc_lombaires|machines'], 'i', 1, ['dos'],
     ['Hanches au bord de l’appui', 'Remonte jusqu’à l’alignement', 'Pas d’hyperextension']),
 
   // Quadriceps

@@ -1,18 +1,25 @@
 // Suivi des performances : dernières séries, suggestion de charge, records, volumes.
 
 import { EXERCISE } from './exercises.js';
+import { ownedEq } from './gear.js';
 import { hasPlates, reachable, nearest, stepOn } from './plates.js';
 
 const LOADED = ['barre', 'barre_ez', 'trap_bar', 'halteres', 'kettlebell', 'disque', 'gilet_leste', 'poulie', 'machines', 'smith', 'presse', 'leg_ext_curl', 'butterfly'];
 
-// L'exercice se fait-il avec une charge en kg ?
+// Matériel avec lequel l'utilisateur fait vraiment l'exercice (« poulie ou élastiques » : ce qu'il a).
+export const gearOf = (ex) => ownedEq(ex).flat();
+
+// L'exercice se fait-il avec une charge en kg, avec le matériel de l'utilisateur ?
 export function hasLoad(ex) {
-  return ex.eq.some((req) => req.split('|').some((g) => LOADED.includes(g)));
+  return gearOf(ex).some((g) => LOADED.includes(g));
 }
+
+// Peut-il se faire avec une charge, quel que soit le matériel ? (historique : le matériel a pu changer)
+export const canLoad = (ex) => ex.eq.some((req) => req.split('|').some((g) => LOADED.includes(g)));
 
 // Plus petit saut de charge réaliste selon le matériel.
 export function increment(ex) {
-  const gear = ex.eq.flatMap((r) => r.split('|'));
+  const gear = gearOf(ex);
   if (gear.includes('disque')) return 5;
   if (gear.some((g) => ['barre', 'barre_ez', 'trap_bar', 'smith', 'presse', 'gilet_leste'].includes(g))) return 2.5;
   if (gear.includes('kettlebell') && !gear.includes('halteres')) return 4;
@@ -31,7 +38,7 @@ export function score(ex, sets) {
 
 // Exercice avec charge ET charge réellement notée (sinon on suit les répétitions).
 export function usesKg(ex, sets) {
-  return hasLoad(ex) && sets.some((s) => s.kg > 0);
+  return canLoad(ex) && sets.some((s) => s.kg > 0);
 }
 
 export function entriesFor(log, exId) {
@@ -71,7 +78,9 @@ const LOWER = ['quadris', 'fessiers', 'ischios', 'mollets', 'lombaires'];
 const LEVEL_F = { debutant: 0.6, intermediaire: 1, avance: 1.3 };
 
 export function estimate1RM(ex, profile) {
-  const r = RATIO[ex.id];
+  // Ratios donnés pour le matériel habituel : ajustés quand la charge se répartit autrement.
+  const split = ex.id === 'curl_pupitre' && perDumbbell(ex) ? 0.5 : ex.id === 'farmer' && gearOf(ex).join() === 'trap_bar' ? 2 : 1;
+  const r = RATIO[ex.id] * split;
   const bw = Number(profile.poids) || 0;
   if (!r || !bw) return 0;
   const lower = LOWER.includes(ex.m);
@@ -82,12 +91,15 @@ export function estimate1RM(ex, profile) {
   return bw * r * (LEVEL_F[profile.niveau] || 0.6) * sex * ageF * prudent;
 }
 
-const gearOf = (ex) => ex.eq.flatMap((r) => r.split('|'));
+// Exercice au choix barre ou haltères (pupitre) : la barre d'abord si l'utilisateur en a une.
+const withBar = (ex) => gearOf(ex).some((g) => ['barre', 'barre_ez'].includes(g));
+// Se fait-il vraiment avec des haltères ? Sinon (kettlebell, barre…), on ne parle pas d'haltère.
+const withDb = (ex) => gearOf(ex).includes('halteres') && !withBar(ex);
 // Exercices où l'on ne tient qu'UN haltère (la charge indiquée est celle de cet haltère).
 const ONE_DB = ['ext_nuque', 'squat_goblet', 'hip_thrust_halt', 'rowing_haltere', 'pullover', 'kickback', 'russian_twist'];
-export const oneDumbbell = (ex) => gearOf(ex).includes('halteres') && ONE_DB.includes(ex.id);
+export const oneDumbbell = (ex) => withDb(ex) && ONE_DB.includes(ex.id);
 // Exercices à DEUX haltères : la charge indiquée est celle de chaque haltère.
-export const perDumbbell = (ex) => gearOf(ex).includes('halteres') && !ONE_DB.includes(ex.id);
+export const perDumbbell = (ex) => withDb(ex) && !ONE_DB.includes(ex.id);
 // Précision de charge : « par haltère » (et le total) ou « un seul haltère ».
 export const dbNote = (ex, kg) => (perDumbbell(ex) && kg > 0 ? ` (2 haltères de ${fmtKg(kg)} kg = ${fmtKg(kg * 2)} kg au total)` : '');
 
@@ -245,6 +257,7 @@ const STACK_FIELD = { poulie: 'poulieMax', machines: 'machinesMax', presse: 'pre
 
 export function gearCap(ex, profile) {
   const g = gearOf(ex);
+  if (withBar(ex)) return 0; // barre : pas de plafond déclaré
   const h = Number(profile.halteresMax) || 0;
   const k = Number(profile.kettlebellMax) || 0;
   if (g.includes('halteres') && g.includes('kettlebell')) return h && k ? Math.max(h, k) : 0;

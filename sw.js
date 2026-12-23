@@ -1,7 +1,7 @@
 // Fonctionnement hors ligne : l'app est mise en cache, mais le réseau passe en premier
 // pour que chaque mise en ligne arrive tout de suite sur les téléphones.
 
-const VERSION = 'pushpull-v1.26.0';
+const VERSION = 'pushpull-v1.27.0';
 const TIMEOUT = 3000; // au-delà, la copie locale prend le relais
 let slowUntil = 0; // réseau lent constaté : on sert le cache sans refaire attendre fichier par fichier
 const SHELL = [
@@ -22,6 +22,7 @@ const SHELL = [
   './js/progres-ui.js',
   './js/share.js',
   './js/plates.js',
+  './js/gear.js',
   './js/coach.js',
   './js/custom.js',
   './js/preview.js',

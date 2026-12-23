@@ -2,6 +2,7 @@
 
 import { LEVELS, GOALS, EQUIPMENT, EQUIPMENT_GROUPS, EQUIPMENT_PRESETS, MULTI_BENCH, MUSCLES, ZONES, HEALTH_QUESTIONS, WEEKDAYS, BALANCE, MUSCLE } from './data.js';
 import { esc, icon, bodyMap } from './ui.js';
+import { GEAR_LIMITS } from './gear.js';
 import { PLATE_SIZES } from './plates.js';
 import { frequencyAdvice, recommendedDays, recommendedMinutes } from './coach.js';
 
@@ -133,12 +134,16 @@ export const STEPS = [
         </div>`;
       const stackField = (id, field, label, max) => (d.materiel.includes(id) ? num(field, label, d[field], 'kg', 5, max) : '');
       const moduleMax = [stackField('poulie', 'poulieMax', 'Poulie : charge max', 300), stackField('leg_ext_curl', 'legMax', 'Leg ext. / curl : charge max', 300), stackField('butterfly', 'butterflyMax', 'Butterfly : charge max', 300)].join('');
-      const pulleyType = d.materiel.includes('poulie') ? `
+      // Ce que chaque matériel permet vraiment : évite de proposer un exercice infaisable sur ce modèle.
+      const limits = (ids) => ids.filter((id) => GEAR_LIMITS[id] && d.materiel.includes(id)).map((id) => {
+        const l = GEAR_LIMITS[id];
+        return `
         <div class="field">
-          <span class="small" style="font-weight:600">Que permet ta poulie ?</span>
-          <div class="chips">${[['', 'Tous les exercices'], ['tirage', 'Tirage vertical assis seulement']].map(([v, l]) => `<button class="chip" data-act="pick" data-key="poulieType" data-val="${v}" aria-pressed="${(d.poulieType || '') === v}">${l}</button>`).join('')}</div>
-          ${d.poulieType === 'tirage' ? `<p class="small muted">${d.materiel.includes('elastiques') ? 'Les autres exercices à la poulie sont remplacés par leur version à l’élastique ou un autre exercice.' : 'Les autres exercices à la poulie ne seront plus proposés. Si tu as des élastiques, coche-les : ils les remplacent très bien.'}</p>` : ''}
-        </div>` : '';
+          <span class="small" style="font-weight:600">${l.ask}</span>
+          <div class="chips">${l.options.map(([v, t]) => `<button class="chip" data-act="pick" data-key="${l.field}" data-val="${v}" aria-pressed="${(d[l.field] || '') === v}">${t}</button>`).join('')}</div>
+          ${id === 'poulie' && d.poulieType && !d.materiel.includes('elastiques') ? '<p class="small muted">Si tu as des élastiques, coche-les : ils remplacent très bien les autres exercices à la poulie.</p>' : ''}
+        </div>`;
+      }).join('');
       return `
       <p class="small muted" style="font-weight:600">Point de départ</p>
       <div class="chips">
@@ -156,7 +161,7 @@ export const STEPS = [
       <div style="border-left:3px solid var(--accent);padding-left:12px;display:flex;flex-direction:column;gap:8px">
         <p class="small muted">Modules de ton banc · décoche ceux qu’il n’a pas</p>
         <div class="grid2">${MULTI_BENCH.map((id) => toggle(EQUIPMENT.find((e) => e.id === id))).join('')}</div>
-        ${pulleyType}
+        ${limits(MULTI_BENCH)}
         ${moduleMax ? `<div class="grid2">${moduleMax}</div><p class="small muted" style="margin-top:-6px">Facultatif : la pile la plus lourde de chaque module. L’app ne proposera jamais plus.</p>` : ''}
         ${plateBlock}
       </div>` : ''}` : ''}
@@ -166,8 +171,8 @@ export const STEPS = [
         <div class="grid2">
           ${EQUIPMENT.filter((e) => e.g === g.id && !(hideModules && MULTI_BENCH.includes(e.id))).map(toggle).join('')}
         </div>
+        ${limits(EQUIPMENT.filter((e) => e.g === g.id && !(hideModules && MULTI_BENCH.includes(e.id))).map((e) => e.id))}
         ${g.id === 'machines' && (hideModules ? ['machines', 'presse'] : ['poulie', 'machines', 'presse', 'leg_ext_curl', 'butterfly']).some((id) => d.materiel.includes(id)) ? `
-        ${hideModules ? '' : pulleyType}
         <div class="grid2">
           ${hideModules ? '' : moduleMax}
           ${stackField('machines', 'machinesMax', 'Machines guidées : charge max', 400)}
